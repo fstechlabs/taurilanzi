@@ -1,3 +1,6 @@
+import type { Direction } from '~/lib/key-grid'
+import { D200_LAYOUT, neighbourKey } from '~/lib/key-grid'
+
 /** A key of a page: what the inspector edits. */
 export interface KeyRef { page: string, index: number }
 
@@ -6,6 +9,8 @@ const selection = ref<KeyRef | null>(null)
 const selectedLink = ref<string | null>(null)
 /** A page the canvas should bring into view; the counter repeats requests for the same page. */
 const focusRequest = ref<{ page: string, count: number } | null>(null)
+/** The column the last arrow move went through, for leaving the wide key the way it was entered. */
+let arrowColumn: { page: string, index: number, column: number } | null = null
 
 /** What the user is looking at and editing, shared by the canvas, the sidebar and the inspector. */
 export function useWorkspace() {
@@ -30,6 +35,21 @@ export function useWorkspace() {
     selectedLink.value = null
   }
 
+  /** Selects the key next to the selected one, as the inspector would after a click. */
+  function moveSelection(direction: Direction) {
+    const from = selection.value
+    if (!from) {
+      return
+    }
+    const remembered = arrowColumn?.page === from.page && arrowColumn.index === from.index ? arrowColumn.column : undefined
+    const next = neighbourKey(D200_LAYOUT, from.index, direction, remembered)
+    if (!next) {
+      return
+    }
+    select(from.page, next.index)
+    arrowColumn = { page: from.page, index: next.index, column: next.column }
+  }
+
   function focus(page: string) {
     focusRequest.value = { page, count: (focusRequest.value?.count ?? 0) + 1 }
   }
@@ -40,5 +60,5 @@ export function useWorkspace() {
     }
   })
 
-  return { selection, selectedLink, focusRequest, pages, current, select, selectLink, clear, focus }
+  return { selection, selectedLink, focusRequest, pages, current, select, selectLink, clear, focus, moveSelection }
 }
