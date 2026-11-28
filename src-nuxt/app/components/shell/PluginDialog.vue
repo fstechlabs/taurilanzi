@@ -40,9 +40,9 @@ async function update() {
 
 const runs = computed(() => canRestart(props.plugin))
 /** Removing cannot be undone, so it asks once more on the same button. */
-const confirming = ref(props.removing)
+const confirming = ref(props.removing ?? false)
 watch(() => props.plugin.id, () => {
-  confirming.value = props.removing
+  confirming.value = props.removing ?? false
 })
 
 async function remove() {
