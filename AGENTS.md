@@ -174,7 +174,12 @@ Commits, versions and releases:
   link to the changes since the release before. Running the workflow by hand on main releases it
   anyway. Each system and processor (macOS, Windows and Linux, on x64 and Arm) builds on a runner
   of its own (`scripts/release-assets.ts`), and the release is published once all of them are in,
-  with one `latest.json` for every updater (`scripts/release-manifest.ts`).
+  with one `latest.json` for every updater (`scripts/release-manifest.ts`). What the updater
+  downloads is published as `Taurilanzi_Update_<version>_<arch>.<kind>`, apart from the
+  installers people download (`Taurilanzi_<version>_<arch>.<kind>`), even when it is the same file:
+  the download counter of the website (Taurilanzi Cloud) adds up only the installers, so an update
+  is never counted as a download. Keep both names: installed apps follow whatever URL
+  `latest.json` gives them, but the website tells the two kinds apart by them.
 - Updates are signed in GitHub Actions only: the private key and its password are secrets of the
   `release` environment (limited to main), with a backup kept by the owner outside any computer
   the project runs on. Only the public key is in the repo (`plugins.updater.pubkey`). Releases are

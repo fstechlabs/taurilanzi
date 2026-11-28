@@ -69,25 +69,31 @@ export async function builtVersion(target: Target): Promise<string> {
   return version
 }
 
-/** Every file of the build, named `Taurilanzi_<version>_<arch>.<kind>` so the systems never clash. */
+/**
+ * Every file of the build, named `Taurilanzi_<version>_<arch>.<kind>` so the systems never clash.
+ * What the updater downloads is published apart, as `Taurilanzi_Update_<version>_<arch>.<kind>`,
+ * even when it is the same file as the installer: GitHub then counts what people download apart
+ * from updates, which is what the download counter of the website adds up.
+ */
 export async function builtArtifacts(target: Target, version: string): Promise<Artifact[]> {
   const bundle = bundleDir(target)
   const platform = `${target.os}-${target.arch}`
-  const name = (ext: string) => `Taurilanzi_${version}_${target.arch}.${ext}`
+  const installer = (ext: string) => `Taurilanzi_${version}_${target.arch}.${ext}`
+  const update = (ext: string) => `Taurilanzi_Update_${version}_${target.arch}.${ext}`
   // Packages update themselves only with a bundler that signs them: until then they are plain
   // downloads, and the AppImage is what updates on Linux.
-  const wanted: { folder: string, suffix: string, ext: string, updates: string[], optional?: boolean }[] = {
+  const wanted: { folder: string, suffix: string, ext: string, download: boolean, updates: string[], optional?: boolean }[] = {
     darwin: [
-      { folder: 'dmg', suffix: '.dmg', ext: 'dmg', updates: [] },
-      { folder: 'macos', suffix: '.app.tar.gz', ext: 'app.tar.gz', updates: [platform, `${platform}-app`] },
+      { folder: 'dmg', suffix: '.dmg', ext: 'dmg', download: true, updates: [] },
+      { folder: 'macos', suffix: '.app.tar.gz', ext: 'app.tar.gz', download: false, updates: [platform, `${platform}-app`] },
     ],
     windows: [
-      { folder: 'nsis', suffix: '.exe', ext: 'setup.exe', updates: [platform, `${platform}-nsis`] },
+      { folder: 'nsis', suffix: '.exe', ext: 'setup.exe', download: true, updates: [platform, `${platform}-nsis`] },
     ],
     linux: [
-      { folder: 'appimage', suffix: '.AppImage', ext: 'AppImage', updates: [platform, `${platform}-appimage`] },
-      { folder: 'deb', suffix: '.deb', ext: 'deb', updates: [`${platform}-deb`], optional: true },
-      { folder: 'rpm', suffix: '.rpm', ext: 'rpm', updates: [`${platform}-rpm`], optional: true },
+      { folder: 'appimage', suffix: '.AppImage', ext: 'AppImage', download: true, updates: [platform, `${platform}-appimage`] },
+      { folder: 'deb', suffix: '.deb', ext: 'deb', download: true, updates: [`${platform}-deb`], optional: true },
+      { folder: 'rpm', suffix: '.rpm', ext: 'rpm', download: true, updates: [`${platform}-rpm`], optional: true },
     ],
   }[target.os]
   const artifacts: Artifact[] = []
@@ -100,12 +106,17 @@ export async function builtArtifacts(target: Target, version: string): Promise<A
     if (file.updates.length && !signed && !file.optional) {
       throw new Error(`${path} is not signed`)
     }
-    artifacts.push({
-      path,
-      name: name(file.ext),
-      updates: signed ? file.updates : [],
-      signature: signed ? (await Bun.file(`${path}.sig`).text()).trim() : undefined,
-    })
+    if (file.download) {
+      artifacts.push({ path, name: installer(file.ext), updates: [] })
+    }
+    if (signed && file.updates.length) {
+      artifacts.push({
+        path,
+        name: update(file.ext),
+        updates: file.updates,
+        signature: (await Bun.file(`${path}.sig`).text()).trim(),
+      })
+    }
   }
   return artifacts
 }
