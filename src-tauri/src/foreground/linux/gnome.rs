@@ -10,7 +10,7 @@ use std::process::Command;
 use super::apps;
 use super::backend::Front;
 use crate::foreground::AppDetection;
-use crate::os::linux::session_bus;
+use crate::os::linux::{outside_bundle, session_bus};
 
 const UUID: &str = "taurilanzi@taurilanzi.com";
 const NAME: &str = "com.taurilanzi.Shell";
@@ -110,7 +110,9 @@ fn write_if_changed(path: &std::path::Path, content: &str) -> io::Result<()> {
 
 /// `GNOME Shell 46.0` gives 46.
 fn shell_version() -> Option<u32> {
-    let output = Command::new("gnome-shell").arg("--version").output().ok()?;
+    let output = outside_bundle(Command::new("gnome-shell").arg("--version"))
+        .output()
+        .ok()?;
     parse_shell_version(&String::from_utf8_lossy(&output.stdout))
 }
 
@@ -126,8 +128,7 @@ fn enabled_extensions() -> Vec<String> {
 }
 
 fn gsettings_get(key: &str) -> Option<String> {
-    let output = Command::new("gsettings")
-        .args(["get", "org.gnome.shell", key])
+    let output = outside_bundle(Command::new("gsettings").args(["get", "org.gnome.shell", key]))
         .output()
         .ok()?;
     output
@@ -137,9 +138,9 @@ fn gsettings_get(key: &str) -> Option<String> {
 }
 
 fn gsettings_set(key: &str, value: &str) -> io::Result<()> {
-    let status = Command::new("gsettings")
-        .args(["set", "org.gnome.shell", key, value])
-        .status()?;
+    let status =
+        outside_bundle(Command::new("gsettings").args(["set", "org.gnome.shell", key, value]))
+            .status()?;
     if status.success() {
         Ok(())
     } else {

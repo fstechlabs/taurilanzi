@@ -9,6 +9,7 @@ use std::process::{Command, Stdio};
 
 use super::virtual_keyboard::UINPUT;
 use crate::actions::error::ActionError;
+use crate::os::linux::outside_bundle;
 
 pub const RULES: &str = include_str!("../../../../packaging/linux/70-taurilanzi.rules");
 const INSTALLED: &str = "/etc/udev/rules.d/70-taurilanzi.rules";
@@ -43,8 +44,7 @@ pub fn open_accessibility_settings() -> Result<(), ActionError> {
 }
 
 fn install() -> io::Result<()> {
-    let mut child = Command::new("pkexec")
-        .args(["/bin/sh", "-c", INSTALL])
+    let mut child = outside_bundle(Command::new("pkexec").args(["/bin/sh", "-c", INSTALL]))
         .stdin(Stdio::piped())
         .spawn()?;
     child

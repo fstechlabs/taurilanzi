@@ -4,6 +4,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::os::linux::exec_argument;
+
 pub fn register(label: &str, name: &str, app: &Path, background_arg: &str) -> io::Result<()> {
     let path = folder()?.join(format!("{label}.desktop"));
     let content = entry(name, app, background_arg);
@@ -31,27 +33,8 @@ fn entry(name: &str, app: &Path, background_arg: &str) -> String {
          Terminal=false\n\
          X-GNOME-Autostart-enabled=true\n",
         name = name.replace('\n', " "),
-        app = quote(&app.to_string_lossy()),
+        app = exec_argument(&app.to_string_lossy()),
     )
-}
-
-/// A quoted argument of an `Exec` line: quotes, backquotes, dollars and backslashes escaped with
-/// a backslash, itself written twice as every backslash in the file; percents doubled.
-fn quote(argument: &str) -> String {
-    let mut quoted = String::from("\"");
-    for c in argument.chars() {
-        match c {
-            '"' | '`' | '$' => {
-                quoted.push_str("\\\\");
-                quoted.push(c);
-            }
-            '\\' => quoted.push_str("\\\\\\\\"),
-            '%' => quoted.push_str("%%"),
-            c => quoted.push(c),
-        }
-    }
-    quoted.push('"');
-    quoted
 }
 
 #[cfg(test)]
@@ -67,6 +50,5 @@ mod tests {
         );
         assert!(text.contains("Exec=\"/home/a/My Apps/app.AppImage\" --background\n"));
         assert!(text.contains("Name=App\n"));
-        assert_eq!(quote("a$b%"), "\"a\\\\$b%%\"");
     }
 }
