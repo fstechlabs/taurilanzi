@@ -2,6 +2,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::os::linux::outside_bundle;
+
 /// How busy the busiest GPU is: AMD and Intel drivers publish it in sysfs; NVIDIA's only through
 /// its own tool.
 pub fn gpu_utilization() -> Option<f32> {
@@ -20,13 +22,12 @@ fn nvidia() -> Option<f32> {
     if !Path::new("/proc/driver/nvidia").exists() {
         return None;
     }
-    let output = Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=utilization.gpu",
-            "--format=csv,noheader,nounits",
-        ])
-        .output()
-        .ok()?;
+    let output = outside_bundle(Command::new("nvidia-smi").args([
+        "--query-gpu=utilization.gpu",
+        "--format=csv,noheader,nounits",
+    ]))
+    .output()
+    .ok()?;
     String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(|line| line.trim().parse::<f32>().ok())

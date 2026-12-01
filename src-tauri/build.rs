@@ -21,6 +21,7 @@ const COMMANDS: &[&str] = &[
     "press_key",
     "accessibility_granted",
     "request_accessibility",
+    "open_external",
     "audio_outputs",
     "undo",
     "redo",

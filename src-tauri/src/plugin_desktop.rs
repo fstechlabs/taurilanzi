@@ -5,7 +5,6 @@ use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_opener::OpenerExt;
 use tauri_specta::Event;
 
 use crate::ipc::PluginToast;
@@ -42,8 +41,10 @@ pub fn new_window_handler(
 ) -> impl Fn(tauri::Url, NewWindowFeatures) -> NewWindowResponse<tauri::Wry> + Send + 'static {
     move |url, features| {
         if !plugin_page(&url) {
-            if url.scheme() == "https" {
-                let _ = app.opener().open_url(url.as_str(), None::<&str>);
+            if url.scheme() == "https"
+                && let Err(err) = crate::actions::open_web(url.as_str())
+            {
+                log::warn!("could not open a link of a plugin's page in the browser: {err}");
             }
             return NewWindowResponse::Deny;
         }

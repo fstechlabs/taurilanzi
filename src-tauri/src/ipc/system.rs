@@ -1,6 +1,9 @@
-//! What the UI needs to know about the system to set up actions.
+//! What the UI needs of the system: what actions may do, and the browser for its links.
 
+use super::error::{ErrorKind, IpcError};
 use crate::actions;
+
+type Result<T> = std::result::Result<T, IpcError>;
 
 /// Whether the app may press keys and type, which shortcuts and text need: macOS asks for
 /// Accessibility, Linux for a udev rule; Windows always lets it.
@@ -23,6 +26,17 @@ pub async fn request_accessibility() {
         }
     })
     .await;
+}
+
+/// Opens a link of the window in the browser, as `open_url` actions do: on Linux they reach the
+/// browser without the AppImage's libraries, which the opener plugin passed on.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_external(url: String) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || actions::open_web(&url))
+        .await
+        .map_err(|err| IpcError::new(ErrorKind::Failed, err.to_string()))?
+        .map_err(|err| IpcError::new(ErrorKind::Failed, err.to_string()))
 }
 
 /// Audio outputs a sound can be sent to.

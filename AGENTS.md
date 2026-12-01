@@ -273,7 +273,9 @@ Commits, versions and releases:
   Fonts import again. The font is local (`@fontsource-variable/inter`), with no third-party requests.
 - The UI only talks to the engine (Tauri IPC) and to `api.iconify.design` (icon search). Any
   other third party needs the CSP in `tauri.conf.json` opened and a discussion first. External
-  links open in the browser with `openExternal` (`opener` plugin, limited to `https://`).
+  links open in the browser with `openExternal`, through the engine's `open_external` (web
+  addresses only), never through the `opener` plugin: on Linux it starts the browser with the
+  AppImage's libraries.
 - Passwords, tokens and codes live in `secrets.json` in the data folder (readable by the user
   only), never in the configuration nor in the system keychain, which asked for the user's
   password again after every update of an unsigned build. What earlier versions left in the
