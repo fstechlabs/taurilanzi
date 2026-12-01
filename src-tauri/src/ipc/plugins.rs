@@ -138,11 +138,10 @@ pub async fn restart_plugin(state: PluginState<'_>, id: String) -> Result<()> {
 /// Opens the app's plugin folder in the file manager.
 #[tauri::command]
 #[specta::specta]
-pub async fn show_plugins_folder(app: tauri::AppHandle, state: PluginState<'_>) -> Result<()> {
-    use tauri_plugin_opener::OpenerExt;
-
-    let folder = plugins(&state)?.folder().to_path_buf();
-    app.opener()
-        .open_path(folder.to_string_lossy(), None::<&str>)
+pub async fn show_plugins_folder(state: PluginState<'_>) -> Result<()> {
+    let folder = plugins(&state)?.folder().to_string_lossy().into_owned();
+    tauri::async_runtime::spawn_blocking(move || crate::actions::open(&folder))
+        .await
+        .map_err(|err| IpcError::new(ErrorKind::Failed, err.to_string()))?
         .map_err(|err| IpcError::new(ErrorKind::Failed, err.to_string()))
 }

@@ -128,16 +128,8 @@ pub fn setup(
 }
 
 #[cfg(not(feature = "e2e"))]
-fn browser(app: &App) -> Open {
-    use tauri_plugin_opener::OpenerExt;
-
-    let handle = app.handle().clone();
-    Box::new(move |url| {
-        handle
-            .opener()
-            .open_url(url, None::<&str>)
-            .map_err(std::io::Error::other)
-    })
+fn browser(_app: &App) -> Open {
+    Box::new(|url| crate::actions::open_web(url).map_err(std::io::Error::other))
 }
 
 /// The end-to-end tests have no browser and must not open the user's: following the cloud's
