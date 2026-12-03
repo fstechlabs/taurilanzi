@@ -3,6 +3,7 @@
 use std::process::Command;
 
 use crate::monitor::feeds::Volume;
+use crate::os::linux::outside_bundle;
 
 pub fn volume() -> Option<Volume> {
     let (output, muted) = match wpctl("@DEFAULT_AUDIO_SINK@") {
@@ -23,7 +24,9 @@ pub fn volume() -> Option<Volume> {
 }
 
 fn run(program: &str, args: &[&str]) -> Option<String> {
-    let output = Command::new(program).args(args).output().ok()?;
+    let output = outside_bundle(Command::new(program).args(args))
+        .output()
+        .ok()?;
     output
         .status
         .success()

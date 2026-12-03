@@ -177,7 +177,12 @@ Commits, versions and releases:
   link to the changes since the release before. Running the workflow by hand on main releases it
   anyway. Each system and processor (macOS, Windows and Linux, on x64 and Arm) builds on a runner
   of its own (`scripts/release-assets.ts`), and the release is published once all of them are in,
-  with one `latest.json` for every updater (`scripts/release-manifest.ts`).
+  with one `latest.json` for every updater (`scripts/release-manifest.ts`). What the updater
+  downloads is published as `Taurilanzi_Update_<version>_<arch>.<kind>`, apart from the
+  installers people download (`Taurilanzi_<version>_<arch>.<kind>`), even when it is the same file:
+  the download counter of the website (Taurilanzi Cloud) adds up only the installers, so an update
+  is never counted as a download. Keep both names: installed apps follow whatever URL
+  `latest.json` gives them, but the website tells the two kinds apart by them.
 - Updates are signed in GitHub Actions only: the private key and its password are secrets of the
   `release` environment (limited to main), with a backup kept by the owner outside any computer
   the project runs on. Only the public key is in the repo (`plugins.updater.pubkey`). Releases are
@@ -277,7 +282,9 @@ Commits, versions and releases:
   Fonts import again. The font is local (`@fontsource-variable/inter`), with no third-party requests.
 - The UI only talks to the engine (Tauri IPC) and to `api.iconify.design` (icon search). Any
   other third party needs the CSP in `tauri.conf.json` opened and a discussion first. External
-  links open in the browser with `openExternal` (`opener` plugin, limited to `https://`).
+  links open in the browser with `openExternal`, through the engine's `open_external` (web
+  addresses only), never through the `opener` plugin: on Linux it starts the browser with the
+  AppImage's libraries.
 - Passwords, tokens and codes live in `secrets.json` in the data folder (readable by the user
   only), never in the configuration nor in the system keychain, which asked for the user's
   password again after every update of an unsigned build. What earlier versions left in the

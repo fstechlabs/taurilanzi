@@ -29,6 +29,7 @@ permissions = [
   "allow-press-key",
   "allow-accessibility-granted",
   "allow-request-accessibility",
+  "allow-open-external",
   "allow-audio-outputs",
   "allow-undo",
   "allow-redo",

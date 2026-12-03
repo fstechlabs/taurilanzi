@@ -3,6 +3,7 @@ use std::net::Ipv4Addr;
 use std::process::Command;
 
 use crate::monitor::feeds::{parse_ping, safe_host};
+use crate::os::linux::outside_bundle;
 
 /// The kernel marks routes that go through a gateway.
 const GATEWAY_FLAG: u32 = 0x2;
@@ -14,8 +15,7 @@ pub fn router() -> Option<String> {
 
 /// Milliseconds until `host` answers, waiting a second at most.
 pub fn ping(host: &str) -> Option<f32> {
-    let output = Command::new("ping")
-        .args(["-n", "-c", "1", "-W", "1", host])
+    let output = outside_bundle(Command::new("ping").args(["-n", "-c", "1", "-W", "1", host]))
         .output()
         .ok()?;
     parse_ping(&String::from_utf8_lossy(&output.stdout))

@@ -39,6 +39,7 @@ pub fn builder() -> tauri_specta::Builder<Wry> {
             commands::redo,
             system::accessibility_granted,
             system::request_accessibility,
+            system::open_external,
             system::audio_outputs,
             profiles::create_profile,
             profiles::rename_profile,

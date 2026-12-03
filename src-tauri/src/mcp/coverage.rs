@@ -58,6 +58,10 @@ const COVERAGE: &[(&str, Cover)] = &[
         "request_accessibility",
         Left("a permission of the system, which only the user grants"),
     ),
+    (
+        "open_external",
+        Left("opens a link of the window in the user's browser"),
+    ),
     ("audio_outputs", Tools(&["list_audio_outputs"])),
     ("create_profile", Tools(&["apply_changes"])),
     ("rename_profile", Tools(&["apply_changes"])),

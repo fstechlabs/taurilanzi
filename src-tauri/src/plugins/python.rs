@@ -52,6 +52,8 @@ fn version(path: &Path) -> Option<String> {
     }
     let mut command = Command::new(path);
     command.arg("--version").env_remove("PYTHONHOME");
+    #[cfg(target_os = "linux")]
+    crate::os::linux::outside_bundle(&mut command);
     #[cfg(windows)]
     crate::os::windows::without_console(&mut command);
     let output = command.output().ok()?;

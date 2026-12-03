@@ -8,6 +8,7 @@
 </h1>
 
 [![Latest release](https://img.shields.io/github/v/release/fstechlabs/taurilanzi?include_prereleases&sort=semver)](https://github.com/fstechlabs/taurilanzi/releases/latest)
+[![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Ftaurilanzi.com%2Fapi%2Fdownloads%2Fbadge)](https://taurilanzi.com/en/downloads)
 [![Tests](https://github.com/fstechlabs/taurilanzi/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/fstechlabs/taurilanzi/actions/workflows/tests.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/fstechlabs/taurilanzi)](LICENSE)
 ![macOS, Windows and Linux](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-x64%20%26%20Arm-000000)

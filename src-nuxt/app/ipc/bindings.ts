@@ -63,6 +63,11 @@ export const commands = {
 	 *  and returns once it is done.
 	 */
 	requestAccessibility: () => __TAURI_INVOKE<void>("request_accessibility"),
+	/**
+	 *  Opens a link of the window in the browser, as `open_url` actions do: on Linux they reach the
+	 *  browser without the AppImage's libraries, which the opener plugin passed on.
+	 */
+	openExternal: (url: string) => typedError<null, IpcError>(__TAURI_INVOKE("open_external", { url })),
 	/**  Audio outputs a sound can be sent to. */
 	audioOutputs: () => __TAURI_INVOKE<string[]>("audio_outputs"),
 	/**  A profile with an empty home page; without a name it is called "Perfil N". */

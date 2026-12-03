@@ -8,6 +8,7 @@ import {
   clickOn,
   engine,
   homePage,
+  menuItem,
   node,
   saved,
   shot,
@@ -119,6 +120,17 @@ describe('plugins made for Ulanzi Studio', () => {
     expect(await keyImage(index)).not.toBe(before)
     expect((await storedAction(index))?.settings).toMatchObject({ count: 3, inspector: 'conectado' })
     await shot('plugin-key')
+  })
+
+  it('offers restarting and removing it on right click, asking before removing', async () => {
+    await clickOn($(`[data-plugin="${PLUGIN}"]`), { button: 'right' })
+    await expect(menuItem('Reiniciar')).toBeEnabled()
+    await menuItem('Quitar').click()
+    const details = $('[data-plugin-dialog]')
+    await expect(button('¿Quitar el plugin?', details)).toBeDisplayed()
+    await browser.keys('Escape')
+    await details.waitForExist({ reverse: true })
+    expect((await catalog()).plugins.some(p => p.id === PLUGIN)).toBe(true)
   })
 
   it('removes a plugin installed in the app', async () => {

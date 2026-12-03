@@ -50,7 +50,6 @@ sysinfo = { version = "0.38.4", default-features = false, features = ["system", 
 tauri = { version = "2.12.5", features = ["image-png", "tray-icon"] }
 tauri-plugin-dialog = "2.8.3"
 tauri-plugin-log = "2.10.1"
-tauri-plugin-opener = "2.7.2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2.5.4", features = ["deep-link"] }
 tauri-plugin-updater = "2.14.0"
