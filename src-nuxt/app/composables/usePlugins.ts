@@ -3,7 +3,7 @@ import type { DeepReadonly } from 'vue'
 import { commands } from '~/ipc/bindings'
 import { pluginEntries, pluginSections } from '~/lib/actions/catalog'
 import { catalogOf } from '~/lib/actions/plugins'
-import { failure } from '~/lib/errors'
+import { failure, reasonOf } from '~/lib/errors'
 import { t } from '~/lib/i18n'
 import type { PluginCatalog, PluginInfo } from '~/types/engine'
 
@@ -69,18 +69,28 @@ export function usePlugins() {
     await refresh()
   }
 
+  /** Runs `work`, telling the user what failed and why if it does. */
+  async function attempt(work: () => Promise<unknown>, what: string) {
+    try {
+      await work()
+    }
+    catch (err) {
+      useToasts().show(t(what), reasonOf(err))
+    }
+  }
+
   async function restart(id: string) {
-    await call(commands.restartPlugin(id))
+    await attempt(() => call(commands.restartPlugin(id)), 'plugins.errors.restart')
     await refresh()
   }
 
   async function reload() {
-    await call(commands.reloadPlugins())
+    await attempt(() => call(commands.reloadPlugins()), 'plugins.errors.reload')
     await refresh()
   }
 
   async function showFolder() {
-    await call(commands.showPluginsFolder())
+    await attempt(() => call(commands.showPluginsFolder()), 'plugins.errors.folder')
   }
 
   return { catalog: readonly(catalog), catalogError: readonly(catalogError), refresh, install, uninstall, restart, reload, showFolder }

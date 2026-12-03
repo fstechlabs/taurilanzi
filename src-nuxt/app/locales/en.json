@@ -1347,6 +1347,11 @@
     "updated": "Plugin updated",
     "installed": "Plugin installed",
     "installFailed": "The plugin could not be installed",
+    "errors": {
+      "restart": "Could not restart the plugin",
+      "reload": "Could not read the plugins again",
+      "folder": "Could not open the plugins folder"
+    },
     "dialog": {
       "updatedTo": "{name} is now on version {version}.",
       "updatedLatest": "{name} is now on the new version.",
