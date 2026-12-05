@@ -332,4 +332,45 @@ mod tests {
         drop_link_to(&mut key, there);
         assert!(matches!(key.actions[..], [Action::OpenUrl { .. }]));
     }
+
+    fn empty_key() -> Key {
+        Key {
+            kind: None,
+            appearance: Appearance {
+                background: Background::Solid {
+                    color: Color::BLACK,
+                },
+                layers: Vec::new(),
+            },
+            actions: Vec::new(),
+            double_press: Vec::new(),
+            long_press: Vec::new(),
+            second_state: None,
+        }
+    }
+
+    fn page_with(keys: impl IntoIterator<Item = u8>) -> Page {
+        Page {
+            id: Uuid::new_v4(),
+            name: "Página".into(),
+            keys: keys.into_iter().map(|i| (i, empty_key())).collect(),
+            position: Position::default(),
+        }
+    }
+
+    #[test]
+    fn a_duplicate_goes_to_the_nearest_free_slot_on_its_row_first() {
+        assert_eq!(nearest_free(&page_with([6]), 6), Some(7));
+        assert_eq!(nearest_free(&page_with([6, 7]), 6), Some(5));
+        assert_eq!(nearest_free(&page_with([5, 6, 7]), 6), Some(11));
+        assert_eq!(
+            nearest_free(&page_with(slots().filter(|&i| i != 12)), WIDE_KEY),
+            Some(12)
+        );
+    }
+
+    #[test]
+    fn a_full_page_has_no_slot_for_a_duplicate() {
+        assert_eq!(nearest_free(&page_with(slots()), 6), None);
+    }
 }
