@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Trash2 } from '@lucide/vue'
+import { Copy, Trash2 } from '@lucide/vue'
 
 const props = defineProps<{
   page: string
@@ -18,14 +18,27 @@ const { t } = useI18n()
 const keyDrag = useKeyDrag()
 const contextMenu = useContextMenu()
 const pages = usePages()
+const { focus } = useWorkspace()
 const slot = computed(() => ({ page: props.page, index: props.index }))
 const over = computed(() => keyDrag.isOver(slot.value))
 const lifted = computed(() => keyDrag.isDragging(slot.value))
+const copying = computed(() => lifted.value && keyDrag.isCopying())
 
 function menu(event: MouseEvent) {
   contextMenu.open(event, props.configured
-    ? [{ label: t('dock.key.remove'), icon: Trash2, destructive: true, run: () => pages.removeKey(props.page, props.index) }]
+    ? [
+        { label: t('dock.key.duplicate'), icon: Copy, run: duplicate },
+        { label: t('dock.key.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
+      ]
     : [])
+}
+
+/** A copy that lands on a new page brings that page into view. */
+async function duplicate() {
+  const to = await pages.duplicateKey(slot.value)
+  if (to.page !== props.page) {
+    focus(to.page)
+  }
 }
 
 function click() {
@@ -52,8 +65,8 @@ function click() {
         props.compact ? 'ring-offset-1' : 'ring-offset-2',
         over ? 'ring-2 ring-sky-400' : props.selected ? 'ring-2 ring-white' : 'hover:ring-2 hover:ring-neutral-600',
         props.pressed ? 'scale-95 brightness-125' : '',
-        lifted ? 'opacity-30' : '',
-        props.configured ? 'cursor-grab' : '',
+        lifted && !copying ? 'opacity-30' : '',
+        copying ? 'cursor-copy' : props.configured ? 'cursor-grab' : '',
       ]"
       @pointerdown="keyDrag.press($event, slot, props.configured ? props.imageUrl : null, Boolean(props.wide))"
       @pointermove="keyDrag.move"
