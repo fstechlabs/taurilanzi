@@ -15,6 +15,7 @@ import {
   dialog,
   dragPoints,
   homePage,
+  menuItem,
   named,
   node,
   photoPng,
@@ -278,5 +279,29 @@ describe('the key editor', () => {
     await button('Vaciar tecla').click()
     await expect($('[data-choose-type]')).toBeDisplayed()
     expect(await storedKey(index)).toBeUndefined()
+  })
+
+  it('sets up a key and changes its type from its menu on the canvas', async () => {
+    const key = node(homeName).$(`button[aria-label="Tecla ${index + 1}"]`)
+    await clickOn(key, { button: 'right' })
+    await menuItem('Configurar').click()
+    await $('[data-entry="open_url"]').click()
+    const url = $('input[aria-label="Dirección"]')
+    await url.waitForDisplayed()
+    await url.setValue('https://example.org')
+    await done()
+    await saved()
+
+    await clickOn(key, { button: 'right' })
+    await menuItem('Configurar').click()
+    await expect($('input[aria-label="Dirección"]')).toHaveValue('https://example.org')
+    await done()
+
+    await clickOn(key, { button: 'right' })
+    await menuItem('Cambiar tipo de tecla').click()
+    await expect($('[aria-label="Buscar acción"]')).toBeDisplayed()
+    await browser.keys(Key.Escape)
+    await $('[aria-label="Buscar acción"]').waitForExist({ reverse: true })
+    expect((await storedKey(index))!.actions).toEqual([{ type: 'open_url', url: 'https://example.org' }])
   })
 })
