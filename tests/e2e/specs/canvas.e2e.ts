@@ -172,6 +172,24 @@ describe('the canvas', () => {
     expect(homePage(await state()).keys[free]).toBeUndefined()
   })
 
+  it('moves between keys with the arrows and deletes the selected key with Delete', async () => {
+    await button('Ver todo').click()
+    await settle()
+    await keyButton(homeName, 0).click()
+    await expect(text(`Tecla 1 · ${homeName}`)).toBeDisplayed()
+    await browser.keys(Key.ArrowRight)
+    await expect(text(`Tecla 2 · ${homeName}`)).toBeDisplayed()
+    await browser.keys(Key.ArrowDown)
+    await expect(text(`Tecla 7 · ${homeName}`)).toBeDisplayed()
+
+    await drag(handle(homeName, free), node(OBS))
+    await expect(line()).toBeExisting()
+    await keyButton(homeName, free).click()
+    await browser.keys(Key.Delete)
+    await expect(line()).not.toBeExisting()
+    expect(homePage(await state()).keys[free]).toBeUndefined()
+  })
+
   it('moves keys within a page and swaps them across pages', async () => {
     await drag(keyButton(OBS, 0), keyButton(OBS, 6), true)
     await settle()
