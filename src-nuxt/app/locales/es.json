@@ -1045,9 +1045,7 @@
     "key": {
       "label": "Tecla {n}",
       "empty": "Vacía",
-      "remove": "Eliminar tecla",
-      "setUp": "Configurar",
-      "changeType": "Cambiar tipo de tecla"
+      "remove": "Eliminar tecla"
     }
   },
   "editor": {

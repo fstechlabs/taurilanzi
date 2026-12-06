@@ -16,10 +16,6 @@ const { snapshot, pressed, keyImageUrl } = useEngine()
 const keys = computed(() => [...Array(KEY_COUNT).keys(), WIDE_KEY])
 const page = computed(() => snapshot.value?.pages.find(p => p.id === props.page))
 const onDock = computed(() => snapshot.value?.path.at(-1) === props.page)
-
-function configured(index: number) {
-  return Boolean(page.value?.keys[index])
-}
 </script>
 
 <template>
@@ -37,7 +33,7 @@ function configured(index: number) {
           :index="index"
           :wide="index === WIDE_KEY"
           :image-url="keyImageUrl(props.page, index)"
-          :configured="configured(index)"
+          :stored="page?.keys[index]"
           :pressed="onDock && pressed.has(index)"
           :selected="props.selected === index"
           :compact="props.compact"

@@ -4,7 +4,7 @@ import type { KeyDraft } from '~/composables/useKeyEditor'
 import { actionsError, widgetsOf } from '~/composables/useKeyEditor'
 import type { CatalogEntry } from '~/lib/actions/catalog'
 import { entryFor } from '~/lib/actions/catalog'
-import { applyType, hasTypeSettings, typeEntry } from '~/lib/key-kinds'
+import { applyType, hasTypeSettings, typeEntry, typeName } from '~/lib/key-kinds'
 import { widgetLabel } from '~/lib/widgets'
 import type { Action } from '~/types/engine'
 
@@ -28,7 +28,7 @@ const profiles = computed(() => snapshot.value?.profiles ?? [])
 const servers = computed(() => (snapshot.value?.integrations ?? []).map(server => server.id))
 const configurable = computed(() => hasTypeSettings(draft.value))
 
-const name = computed(() => entry.value?.name ?? (draft.value.main?.type === 'plugin' ? t('actions.list.unknownPlugin') : t('editor.type.unknown')))
+const name = computed(() => typeName(draft.value))
 
 const detail = computed(() => {
   const key = draft.value

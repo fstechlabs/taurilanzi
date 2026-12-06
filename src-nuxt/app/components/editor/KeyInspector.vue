@@ -64,7 +64,7 @@ watch(keyRequest, (request) => {
   else if (hasTypeSettings(draft.value)) {
     configuringType.value = true
   }
-}, { flush: 'post' })
+}, { immediate: true, flush: 'post' })
 
 /** A new key is of the type picked first. */
 function choose(entry: CatalogEntry) {
