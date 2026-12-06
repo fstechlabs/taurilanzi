@@ -7,7 +7,9 @@ import {
   dragPoints,
   engine,
   menuItem,
+  newKey,
   node,
+  saved,
   shot,
   state,
 } from '../helpers'
@@ -60,6 +62,27 @@ describe('the profiles', () => {
     expect(Object.keys(snapshot.pages[0]!.keys)).toEqual([])
     await expect(row('Trabajo')).toHaveAttribute('aria-current', 'true')
     await expect(node('Inicio')).toBeDisplayed()
+  })
+
+  it('steps to the previous and next profile from a key, going around the list', async () => {
+    const page = (await state()).home_page
+    const work = await profileNamed('Trabajo')
+    const first = await profileNamed('Predeterminado')
+    await newKey('Inicio', 0, 'previous_profile')
+    await saved()
+    await engine('press_key', { page, index: 0, gesture: 'press' })
+    await until(async () => (await state()).active_profile === first.id, 'the previous profile was not chosen')
+
+    await row('Trabajo').click()
+    await until(async () => (await state()).active_profile === work.id, 'the profile did not change back')
+    const key = (await state()).pages[0]!.keys[0]!
+    await engine('set_key', { page, index: 0, key: { ...key, actions: [{ type: 'next_profile' }] } })
+    await engine('press_key', { page, index: 0, gesture: 'press' })
+    await until(async () => (await state()).active_profile === first.id, 'the next profile did not go around to the first')
+
+    await row('Trabajo').click()
+    await until(async () => (await state()).active_profile === work.id, 'the profile did not change back')
+    await engine('clear_key', { page, index: 0 })
   })
 
   it('renames and duplicates a profile', async () => {
