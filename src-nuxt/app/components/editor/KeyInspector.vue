@@ -265,8 +265,8 @@ const thumbnails = computed(() => (draft.value?.second && props.target ? [draft.
           </p>
           <DropdownMenu v-if="stored && (stored.double_press.length || stored.long_press.length)">
             <DropdownMenuTrigger as-child>
-              <Button variant="outline" size="icon" :aria-label="t('editor.inspector.tryKey')" :title="t('editor.inspector.tryGesture')">
-                <Play />
+              <Button variant="outline" size="sm" :aria-label="t('editor.inspector.tryKey')" :title="t('editor.inspector.tryGesture')">
+                <Play /> {{ t('editor.inspector.simulate') }}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" class="w-48">
@@ -283,13 +283,13 @@ const thumbnails = computed(() => (draft.value?.second && props.target ? [draft.
           <Button
             v-else-if="stored"
             variant="outline"
-            size="icon"
+            size="sm"
             :disabled="dirty || !canTry"
             :aria-label="t('editor.inspector.tryKey')"
             :title="dirty ? t('editor.inspector.tryWait') : t('editor.inspector.tryHint')"
             @click="tryKey()"
           >
-            <Play />
+            <Play /> {{ t('editor.inspector.simulate') }}
           </Button>
           <Button v-if="stored" variant="outline" size="icon" :aria-label="t('editor.inspector.clearKey')" @click="clear">
             <Trash2 />

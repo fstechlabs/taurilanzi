@@ -2,7 +2,7 @@
 import { ExternalLink, TriangleAlert } from '@lucide/vue'
 import { KEY_TARGET } from '~/lib/actions/key-draft'
 import { findAction, inspectorUrl } from '~/lib/actions/plugins'
-import { keyName } from '~/lib/dock'
+import { isDial, keyName } from '~/lib/dock'
 import { openExternal } from '~/lib/external'
 
 const props = defineProps<{ action: string, id: string, settings?: unknown }>()
@@ -21,8 +21,9 @@ watchEffect(() => {
   if (!url.value && value && action) {
     const at = {
       key: keyName(model.value, target?.value?.index ?? 0),
-      model: model.value?.plugins.ulanzi_model ?? model.value?.name ?? 'D200',
+      model: model.value?.plugins.ulanzi_models[0] ?? model.value?.name ?? 'D200',
       device: snapshot.value?.device_id ?? '',
+      dial: isDial(model.value, target?.value?.index ?? 0),
     }
     url.value = inspectorUrl(value, action.plugin, action.action, at, props.id, props.settings)
   }

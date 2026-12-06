@@ -31,8 +31,8 @@ pub use known_plugins::KnownPlugin;
 pub use linked_apps::AppRef;
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use model::{
-    Appearance, Config, DeviceSettings, Key, KeyState, LayerConfig, Page, Position, Profile,
-    SCHEMA_VERSION, assets_in,
+    Appearance, Config, DeviceSettings, Key, KeyKind, KeyState, LayerConfig, Page, Position,
+    Profile, SCHEMA_VERSION, assets_in,
 };
 pub use navigation::Navigation;
 pub use obs::{ObsCommand, ObsMediaControl, ObsSwitch, ObsVolume};

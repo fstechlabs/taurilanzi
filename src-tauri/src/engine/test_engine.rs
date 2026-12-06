@@ -62,6 +62,7 @@ pub fn key(actions: Vec<crate::config::Action>) -> crate::config::Key {
         double_press: Vec::new(),
         long_press: Vec::new(),
         second_state: None,
+        turns: None,
     }
 }
 

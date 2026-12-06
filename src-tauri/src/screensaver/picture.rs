@@ -79,7 +79,7 @@ pub fn keys(model: &DeviceModel, panel: &Pixmap) -> BTreeMap<u8, Vec<u8>> {
 /// How the dock shows a scene while the app puts it up: seen through its rounded keys, with the
 /// gaps dark. `width` in pixels, the height follows.
 pub fn preview(scene: Scene, model: &DeviceModel, width: u32) -> Option<Vec<u8>> {
-    let panel = model.panel;
+    let panel = model.screen();
     let scale = width.clamp(64, panel.width) as f32 / panel.width as f32;
     let art = draw(&Source::Scene(scene), panel, scale)?;
     let mut mask = Mask::new(art.width(), art.height())?;

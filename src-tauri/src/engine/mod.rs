@@ -3,6 +3,7 @@ mod app_profiles;
 mod appearance;
 mod batch;
 mod commands;
+mod dials;
 mod display;
 mod docks;
 mod editing;

@@ -8,7 +8,7 @@ use log::{info, warn};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::actions::check_key;
+use super::actions::{check_control, check_key};
 use super::app_profiles::AppProfiles;
 use super::appearance::{self, PageVars};
 use super::commands::{Command, CommandError, Input, KeySlot, Reply};
@@ -249,6 +249,27 @@ impl Engine {
             }
             Command::FocusDevice { device, reply } => {
                 let result = self.focus_device(device);
+                self.respond(reply, result);
+            }
+            Command::SetDeviceModel {
+                device,
+                model,
+                reply,
+            } => {
+                let result = self.set_device_model(device, &model);
+                self.respond(reply, result);
+            }
+            Command::DismissModelNotice { device, reply } => {
+                self.dismiss_model_notice(device);
+                self.respond(reply, Ok(()));
+            }
+            Command::TryDial {
+                page,
+                index,
+                input,
+                reply,
+            } => {
+                let result = self.try_dial(page, index, input);
                 self.respond(reply, result);
             }
             Command::RenameDevice {
@@ -505,6 +526,7 @@ impl Engine {
                         page: self.current_page_id(known.id),
                         profiles: self.config.profiles_of(known.id).count() as u32,
                         screen: session.map_or(ScreenMode::Keys, |s| s.screen.mode()),
+                        model_notice: self.docks.notices.get(&known.id).cloned(),
                     }
                 })
                 .collect(),
@@ -538,7 +560,7 @@ impl Engine {
                 .flat_map(|page| {
                     page.keys
                         .iter()
-                        .filter(|(_, key)| !self.runs_here(page.id, key))
+                        .filter(|(index, key)| !self.runs_here(page.id, **index, key))
                         .map(|(&index, _)| KeySlot {
                             page: page.id,
                             index,
@@ -577,6 +599,9 @@ impl Engine {
         self.check_index(device, index)?;
         let mut key = key;
         if let Some(key) = &mut key {
+            if let Some(model) = self.model_of(device) {
+                check_control(model, index, key)?;
+            }
             check_key(
                 &self.config,
                 self.owner(page)?,
@@ -613,6 +638,7 @@ impl Engine {
         if !self.applying
             && let Some(session) = self.docks.get(device)
             && session.screen.showing_keys()
+            && session.model.image_size(index).is_some()
             && self.current_page_id(device) == page
         {
             let design = self
@@ -1060,7 +1086,9 @@ impl Engine {
         }
     }
 
+    /// How the key on `index` looks on the dock now, if the control has a screen.
     pub(super) fn design_for(&self, device: Uuid, index: u8) -> Option<KeyDesign> {
+        self.model_of(device)?.image_size(index)?;
         let key = self.key(device, index)?;
         Some(self.design_of(self.current_page_id(device), index, key))
     }
@@ -1082,7 +1110,7 @@ impl Engine {
         if let Some(ok) = self.result_of(page, index) {
             design.layers.push(Layer::Status { ok });
         }
-        if !self.runs_here(page, key) {
+        if !self.runs_here(page, index, key) {
             design.layers.push(Layer::Unsupported);
         }
         design
@@ -1192,11 +1220,11 @@ impl Engine {
     }
 
     /// Whether a key of `page` can do what it does on the page's dock.
-    pub(super) fn runs_here(&self, page: Uuid, key: &Key) -> bool {
+    pub(super) fn runs_here(&self, page: Uuid, index: u8, key: &Key) -> bool {
         self.config
             .device_of_page(page)
             .and_then(|device| self.model_of(device))
-            .is_none_or(|model| self.key_runs_on(key, model))
+            .is_none_or(|model| self.key_runs_on(key, model, index))
     }
 
     /// Whether a dock has a control at `index`.

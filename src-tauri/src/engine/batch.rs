@@ -151,6 +151,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         }
     }
 

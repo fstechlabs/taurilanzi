@@ -165,7 +165,7 @@ impl Engine {
         {
             return Some(panel.clone());
         }
-        let panel = screensaver::draw(&self.screensaver_source()?, model.panel, 1.0)?;
+        let panel = screensaver::draw(&self.screensaver_source()?, model.screen(), 1.0)?;
         self.screensaver_drawn = Some((image.clone(), model.id, panel.clone()));
         Some(panel)
     }
@@ -182,7 +182,7 @@ impl Engine {
         let Some(source) = self.screensaver_source() else {
             return;
         };
-        let (dock, panel) = (session.dock.clone(), session.model.panel);
+        let (dock, panel) = (session.dock.clone(), session.model.screen());
         let uploads = Arc::clone(&self.screensaver_uploads);
         let mine = uploads.fetch_add(1, Ordering::SeqCst) + 1;
         let spawned = thread::Builder::new()

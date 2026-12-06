@@ -168,23 +168,30 @@ impl Engine {
             device: device.map(|d| d.to_string()).unwrap_or_default(),
         };
         let dock = KeyDock {
-            model: model.plugins.ulanzi_model.unwrap_or(model.name).to_owned(),
+            model: model.ulanzi_name().to_owned(),
             width: size.map_or(DESIGN_KEY as u32, |s| s.width),
             height: size.map_or(DESIGN_KEY as u32, |s| s.height),
+            dial: model.dial_number(index),
         };
         (instance, dock)
     }
 
-    /// Whether a plugin's action can go on a dock of this model; one the app does not know may.
-    pub(super) fn plugin_runs_on(&self, action: &str, model: &DeviceModel) -> bool {
+    /// Whether a plugin's action can go on the control `index` of a dock of this model: a key or
+    /// a dial, as the action says it can. One the app does not know may.
+    pub(super) fn plugin_runs_on(&self, action: &str, model: &DeviceModel, index: u8) -> bool {
         let registry = self
             .plugin_keys
             .registry
             .read()
             .unwrap_or_else(PoisonError::into_inner);
-        registry
-            .action(action)
-            .is_none_or(|(_, manifest)| manifest.supports_keys() && runs_on(manifest, model))
+        registry.action(action).is_none_or(|(_, manifest)| {
+            let fits = if model.is_dial(index) {
+                manifest.supports_dials()
+            } else {
+                manifest.supports_keys()
+            };
+            fits && runs_on(manifest, model)
+        })
     }
 
     /// Brings the plugins up to date with the keys: `clear` for placements that are gone, `add`
@@ -861,15 +868,17 @@ impl Engine {
             .model_of(device)
             .or_else(|| crate::driver::model(FIRST_MODEL))
             .expect("the first model is in the catalog");
-        let size = model
+        let index = model
             .controls
             .iter()
             .find(|c| model.key_name(c.index) == instance.key)
-            .and_then(|c| model.image_size(c.index));
+            .map(|c| c.index);
+        let size = index.and_then(|i| model.image_size(i));
         KeyDock {
-            model: model.plugins.ulanzi_model.unwrap_or(model.name).to_owned(),
+            model: model.ulanzi_name().to_owned(),
             width: size.map_or(DESIGN_KEY as u32, |s| s.width),
             height: size.map_or(DESIGN_KEY as u32, |s| s.height),
+            dial: index.and_then(|i| model.dial_number(i)),
         }
     }
 
@@ -1312,6 +1321,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         }
     }
 
@@ -1498,6 +1508,7 @@ mod tests {
             model: "D200".into(),
             width: size.width,
             height: size.height,
+            dial: None,
         }
     }
 
@@ -1830,6 +1841,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         };
         setup.engine.keep_plugin_settings(&mut key);
         let Some((_, id, settings)) = plugin_action(&key) else {

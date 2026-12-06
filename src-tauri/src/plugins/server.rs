@@ -730,6 +730,7 @@ mod tests {
             model: "D200".into(),
             width: 196,
             height: 196,
+            dial: None,
         }
     }
 

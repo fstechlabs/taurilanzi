@@ -31,7 +31,6 @@ pub(super) fn layout_of(model: &DeviceModel) -> String {
         let keys: Vec<String> = keys
             .iter()
             .map(|c| {
-                let ControlKind::Key { image } = c.kind;
                 let columns = if c.cell.column_span > 1 {
                     format!(
                         "columns {}-{}",
@@ -41,10 +40,21 @@ pub(super) fn layout_of(model: &DeviceModel) -> String {
                 } else {
                     format!("column {}", c.cell.column)
                 };
-                format!(
-                    "key {} at {columns}, {}x{} px",
-                    c.index, image.width, image.height
-                )
+                match c.kind {
+                    ControlKind::Key { image } => format!(
+                        "key {} at {columns}, {}x{} px",
+                        c.index, image.width, image.height
+                    ),
+                    ControlKind::Dial => format!(
+                        "dial {} at {columns}: no screen, `actions` run when pressed and `turns` \
+                         when turned",
+                        c.index
+                    ),
+                    ControlKind::PageButton { step } => format!(
+                        "button at {columns} that moves the dock to the {} page; it takes no key",
+                        if step < 0 { "previous" } else { "next" }
+                    ),
+                }
             })
             .collect();
         rows.push(format!("row {row}: {}", keys.join("; ")));

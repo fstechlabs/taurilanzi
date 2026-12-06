@@ -43,6 +43,7 @@ fn explain(err: &CommandError) -> String {
         CommandError::NoActiveProfile => tr!("errors.noActiveProfile").into(),
         CommandError::UnknownDevice(_) => tr!("errors.unknownDevice").into(),
         CommandError::OtherDevice => tr!("errors.otherDevice").into(),
+        CommandError::OtherControl => tr!("errors.otherControl").into(),
         CommandError::DeviceConnected => tr!("errors.deviceConnected").into(),
         CommandError::LastDevice => tr!("errors.lastDevice").into(),
         CommandError::UnknownProfile(_) => tr!("errors.unknownProfile").into(),
@@ -80,6 +81,7 @@ fn kind_of(err: &CommandError) -> ErrorKind {
         | CommandError::LastDevice
         | CommandError::DeviceConnected
         | CommandError::OtherDevice
+        | CommandError::OtherControl
         | CommandError::AppAlreadyLinked { .. }
         | CommandError::IdTaken(_) => ErrorKind::Conflict,
         CommandError::UnknownApp => ErrorKind::Invalid,

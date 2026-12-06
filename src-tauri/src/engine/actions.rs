@@ -10,7 +10,8 @@ use super::commands::{CommandError, Input, KeySlot};
 use super::gestures::Gesture;
 use super::runtime::Engine;
 use crate::actions;
-use crate::config::{Action, AssetStore, Config, Integration, Key, Profile, rules};
+use crate::config::{Action, AssetStore, Config, Integration, Key, KeyKind, Profile, rules};
+use crate::driver::DeviceModel;
 use crate::plugins::{event, key_fields, settings_object};
 
 const MAX_DELAY_MS: u32 = 60_000;
@@ -94,6 +95,16 @@ impl Engine {
         index: u8,
         gesture: Gesture,
     ) -> Result<(), CommandError> {
+        let device = self.config.device_of_page(page);
+        if let Some(step) = device
+            .and_then(|d| self.model_of(d))
+            .and_then(|m| m.page_step(index))
+        {
+            if let Some(device) = device {
+                self.step_page(device, isize::from(step));
+            }
+            return Ok(());
+        }
         let page_keys = &self
             .owner(page)?
             .page(page)
@@ -129,7 +140,7 @@ impl Engine {
     }
 
     /// In the order of the profile's pages, wrapping around, so one key can cycle through all.
-    fn step_page(&mut self, device: Uuid, by: isize) {
+    pub(super) fn step_page(&mut self, device: Uuid, by: isize) {
         self.navigate(device, |nav, profile| {
             let count = profile.pages.len() as isize;
             if count < 2 {
@@ -179,7 +190,8 @@ pub(super) fn check_key(
     }
     let others = [&key.double_press, &key.long_press]
         .into_iter()
-        .chain(key.second_state.iter().map(|state| &state.actions));
+        .chain(key.second_state.iter().map(|state| &state.actions))
+        .chain(key.turns.iter().flat_map(|t| [&t.left, &t.right]));
     for list in others {
         if list.iter().any(|a| matches!(a, Action::OpenPage { .. })) {
             return Err(CommandError::InvalidActions(
@@ -197,6 +209,28 @@ pub(super) fn check_key(
         key,
         &rules::KnownAssets::new(assets, &config.profiles),
     )?)
+}
+
+/// What a control takes: a dial has no screen, gestures or second state, only it turns, and page
+/// buttons take nothing.
+pub(super) fn check_control(model: &DeviceModel, index: u8, key: &Key) -> Result<(), CommandError> {
+    let invalid = |reason| Err(CommandError::InvalidActions(reason));
+    if !model.configurable(index) {
+        return Err(CommandError::InvalidKey(index));
+    }
+    if !model.is_dial(index) {
+        if key.turns.is_some() {
+            return invalid("only a dial turns");
+        }
+        return Ok(());
+    }
+    if key.has_gestures() || key.second_state.is_some() {
+        return invalid("a dial has no gestures nor a second state");
+    }
+    if !key.appearance.layers.is_empty() || !matches!(key.kind, None | Some(KeyKind::Basic)) {
+        return invalid("a dial has no screen: it shows nothing");
+    }
+    Ok(())
 }
 
 /// A key may move the dock once, only to another page of its profile, and never from inside
@@ -403,6 +437,7 @@ mod tests {
             double_press: Vec::new(),
             long_press,
             second_state,
+            turns: None,
         };
         let (_dir, assets) = assets();
         let check = |key: &Key| check_key(&config, p, home, key, &assets);
@@ -472,6 +507,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         };
         let (_dir, assets) = assets();
         let check = |key: &Key| check_key(&config, p, home, key, &assets);

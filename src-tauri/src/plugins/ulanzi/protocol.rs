@@ -23,11 +23,14 @@ pub struct KeyDock {
     pub model: String,
     pub width: u32,
     pub height: u32,
+    /// Which dial it is, from the left, when the control is a dial.
+    pub dial: Option<u8>,
 }
 
 /// Fields of the host's own, which carry what Stream Deck plugins are told and Ulanzi's never see.
 const DEVICE_FIELD: &str = "_device";
 const SIZE_FIELD: &str = "_size";
+const DIAL_FIELD: &str = "_dial";
 
 /// The known dock of an event, if it says.
 pub fn device_of(message: &Value) -> Option<String> {
@@ -83,16 +86,28 @@ pub fn event(cmd: &str, instance: &Instance, extra: Value) -> Value {
     Value::Object(message)
 }
 
-/// The fields Ulanzi Studio adds to the events of a key.
+/// Which dial an event is about, from the left, if it is about one.
+pub fn dial_of(message: &Value) -> Option<u8> {
+    message
+        .get(DIAL_FIELD)?
+        .as_u64()
+        .and_then(|v| u8::try_from(v).ok())
+}
+
+/// The fields Ulanzi Studio adds to the events of a key or a dial.
 pub fn key_fields(param: &Value, dock: &KeyDock) -> Value {
-    json!({
+    let mut fields = json!({
         "param": param,
-        "controller": "Keypad",
+        "controller": if dock.dial.is_some() { "Encoder" } else { "Keypad" },
         "device": dock.model,
         "isInMultiAction": false,
         "multiActionState": -1,
         SIZE_FIELD: { "width": dock.width, "height": dock.height },
-    })
+    });
+    if let Some(dial) = dock.dial {
+        fields[DIAL_FIELD] = dial.into();
+    }
+    fields
 }
 
 /// What the host answers to every command; the SDKs ignore it, as it has a `code`.
@@ -150,6 +165,7 @@ mod tests {
             model: "D200".into(),
             width: 196,
             height: 196,
+            dial: None,
         }
     }
 

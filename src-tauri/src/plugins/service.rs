@@ -130,8 +130,10 @@ pub struct PluginActionInfo {
     pub icon: Option<String>,
     /// Its property inspector page, relative to the plugin folder.
     pub inspector: Option<String>,
-    /// The dock models it can go on a key of, by id: dials are not supported yet.
+    /// The dock models it can go on a key of, by id.
     pub models: Vec<String>,
+    /// The dock models it can go on a dial of, by id.
+    pub dial_models: Vec<String>,
     /// What a new key of it starts with.
     #[specta(type = specta_typescript::Any)]
     pub settings: serde_json::Value,
@@ -274,6 +276,15 @@ impl Plugins {
                                 .filter(|model| a.supports_keys() && runs_on(a, model))
                                 .map(|model| model.id.to_owned())
                                 .collect(),
+                            dial_models: crate::driver::models()
+                                .iter()
+                                .filter(|model| {
+                                    a.supports_dials()
+                                        && model.controls.iter().any(|c| model.is_dial(c.index))
+                                        && runs_on(a, model)
+                                })
+                                .map(|model| model.id.to_owned())
+                                .collect(),
                             settings: settings_object(&a.settings),
                             visible: a.visible_in_actions_list,
                         })
@@ -404,5 +415,9 @@ impl Plugins {
 
 /// Whether an action can go on a dock of this model, as its manifest's `Devices` says.
 pub fn runs_on(action: &ActionManifest, model: &DeviceModel) -> bool {
-    action.supports_device(model.plugins.ulanzi_model.unwrap_or(model.name))
+    let names = &model.plugins.ulanzi_models;
+    if names.is_empty() {
+        return action.supports_device(model.name);
+    }
+    names.iter().any(|name| action.supports_device(name))
 }

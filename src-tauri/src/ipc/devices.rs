@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::error::IpcError;
 use crate::config::DeviceSettings;
-use crate::driver::DeviceModel;
+use crate::driver::{DeviceModel, DialInput};
 use crate::engine::{Change, EngineHandle, TransferPlan};
 
 type Result<T> = std::result::Result<T, IpcError>;
@@ -43,6 +43,36 @@ pub async fn rename_device(
     name: String,
 ) -> Result<()> {
     Ok(engine.rename_device(device, name).await?)
+}
+
+/// Which of the models of its USB identity a dock is (a D200 or a D200X).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_device_model(
+    engine: State<'_, EngineHandle>,
+    device: Uuid,
+    model: String,
+) -> Result<()> {
+    Ok(engine.set_device_model(device, model).await?)
+}
+
+/// Closes what the window tells about the model of a dock.
+#[tauri::command]
+#[specta::specta]
+pub async fn dismiss_model_notice(engine: State<'_, EngineHandle>, device: Uuid) -> Result<()> {
+    Ok(engine.dismiss_model_notice(device).await?)
+}
+
+/// Turns or presses a dial of a page as if on the dock.
+#[tauri::command]
+#[specta::specta]
+pub async fn try_dial(
+    engine: State<'_, EngineHandle>,
+    page: Uuid,
+    index: u8,
+    input: DialInput,
+) -> Result<()> {
+    Ok(engine.try_dial(page, index, input).await?)
 }
 
 /// Drops a dock that is not connected, with its profiles.

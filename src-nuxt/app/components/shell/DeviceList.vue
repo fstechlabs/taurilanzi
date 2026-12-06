@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { failure } from '~/lib/errors'
-import { ChevronDown, ChevronRight, Ellipsis, MonitorSmartphone, Pencil, Trash2, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, ChevronRight, Cpu, Ellipsis, MonitorSmartphone, Pencil, Trash2, TriangleAlert } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
 import { commands } from '~/ipc/bindings'
 import type { ContextMenuItem } from '~/composables/useContextMenu'
-import type { DeviceSummary } from '~/types/engine'
+import type { DeepReadonly } from 'vue'
+import type { DeviceSummary as Summary } from '~/types/engine'
+
+type DeviceSummary = DeepReadonly<Summary>
 import { openExternal } from '~/lib/external'
 
 /** Where users report a dock that does not work as it should. */
 const ISSUES = 'https://github.com/fstechlabs/taurilanzi/issues'
 
-const { snapshot, modelOf } = useEngine()
+const { snapshot, models, modelOf } = useEngine()
 const contextMenu = useContextMenu()
 const route = useRoute()
 const { t } = useI18n()
@@ -50,6 +53,9 @@ function untested(device: DeviceSummary) {
 function items(device: DeviceSummary): ContextMenuItem[] {
   return [
     { label: t('shell.docks.rename'), icon: Pencil, run: () => { naming.value = { device, name: device.custom_name } } },
+    ...(alike(device).length > 1
+      ? [{ label: t('shell.docks.changeModel.menu'), icon: Cpu, run: () => { changingModel.value = device } }]
+      : []),
     {
       label: t('shell.docks.forget'),
       icon: Trash2,
@@ -59,6 +65,26 @@ function items(device: DeviceSummary): ContextMenuItem[] {
       run: () => { forgetting.value = device },
     },
   ]
+}
+
+/** The models a dock may be, as its USB identity cannot tell them apart. */
+function alike(device: DeviceSummary) {
+  const own = modelOf(device.model)
+  if (!own) {
+    return []
+  }
+  return models.value.filter(m => m.id === own.id || m.variants.some(v => own.variants.some(o =>
+    o.usb.vendor_id === v.usb.vendor_id && o.usb.product_id === v.usb.product_id && o.usb.interface === v.usb.interface)))
+}
+
+const changingModel = ref<DeviceSummary | null>(null)
+
+async function setModel(model: string) {
+  const device = changingModel.value
+  changingModel.value = null
+  if (device && model !== device.model) {
+    await attempt(() => call(commands.setDeviceModel(device.id, model)), t('shell.docks.errors.model'))
+  }
 }
 
 async function saveName() {
@@ -117,25 +143,27 @@ const forgettingOpen = computed({
           <Ellipsis class="size-3.5" />
         </button>
       </div>
-      <div
-        v-if="untested(device)"
-        class="mx-2 my-1 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200"
-        data-dock-untested
-      >
-        <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
-        <div class="flex flex-col gap-1">
-          <p>{{ t('shell.docks.untested') }}</p>
-          <div class="flex gap-3">
-            <button type="button" class="underline" @click="openExternal(ISSUES)">
-              {{ t('shell.docks.report') }}
-            </button>
-            <button type="button" class="underline" @click="dismissed = [...dismissed, device.model]">
-              {{ t('shell.docks.understood') }}
-            </button>
+      <div v-if="device.id === snapshot?.device_id" class="ml-4 border-l border-neutral-800 pl-2">
+        <div
+          v-if="untested(device)"
+          class="my-1 mr-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200"
+          data-dock-untested
+        >
+          <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
+          <div class="flex flex-col gap-1">
+            <p>{{ t('shell.docks.untested') }}</p>
+            <div class="flex gap-3">
+              <button type="button" class="underline" @click="openExternal(ISSUES)">
+                {{ t('shell.docks.report') }}
+              </button>
+              <button type="button" class="underline" @click="dismissed = [...dismissed, device.model]">
+                {{ t('shell.docks.understood') }}
+              </button>
+            </div>
           </div>
         </div>
+        <ProfileList />
       </div>
-      <ProfileList v-if="device.id === snapshot?.device_id" class="ml-4 border-l border-neutral-800 pl-2" />
     </div>
     <p v-if="error" class="px-2 py-1 text-xs text-destructive">
       {{ error }}
@@ -170,6 +198,27 @@ const forgettingOpen = computed({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog :open="Boolean(changingModel)" @update:open="v => v || (changingModel = null)">
+      <DialogContent class="sm:max-w-sm" data-dock-model-change>
+        <DialogHeader>
+          <DialogTitle>{{ t('shell.docks.changeModel.title', { name: changingModel?.name ?? '' }) }}</DialogTitle>
+          <DialogDescription>{{ t('shell.docks.changeModel.hint') }}</DialogDescription>
+        </DialogHeader>
+        <div v-if="changingModel" class="flex flex-col gap-2">
+          <Button
+            v-for="m in alike(changingModel)"
+            :key="m.id"
+            variant="outline"
+            class="justify-start"
+            @click="setModel(m.id)"
+          >
+            {{ m.name }}
+            <span v-if="m.id === changingModel.model" class="ml-auto text-xs text-muted-foreground">{{ t('shell.dockModel.current') }}</span>
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
 

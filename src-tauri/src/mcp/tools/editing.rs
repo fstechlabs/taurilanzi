@@ -14,6 +14,7 @@ use super::context::{Answer, engine_error, json, refused, text};
 use super::ids::{Names, parse_id};
 use super::keys::prepare_key;
 use crate::config::{AppRef, Config, Position};
+use crate::driver::DialInput;
 use crate::engine::{Change, Gesture, KeySlot, PageChanges};
 use crate::mcp::handler::Assistant;
 
@@ -167,6 +168,16 @@ pub struct PressParams {
     pub gesture: Option<GestureInput>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct DialParams {
+    pub page: String,
+    /// A dial of the page's dock (see the layout in get_overview).
+    pub index: u8,
+    /// Steps to turn: negative counter-clockwise, positive clockwise. Absent presses it.
+    #[serde(default)]
+    pub turn: Option<i8>,
+}
+
 #[tool_router(router = editing, vis = "pub(in crate::mcp)")]
 impl Assistant {
     #[tool(
@@ -269,6 +280,26 @@ impl Assistant {
             .press_key(page, params.index, gesture)
             .await
         {
+            Ok(()) => text("done"),
+            Err(err) => engine_error(err),
+        }
+    }
+
+    #[tool(
+        description = "Turns a dial (runs its `turns` once per step) or presses it (runs its `actions`), as if on its dock, on any page. It really does it.",
+        annotations(destructive_hint = true)
+    )]
+    async fn use_dial(&self, Parameters(params): Parameters<DialParams>) -> Answer {
+        let page = match parse_id(&params.page, "page") {
+            Ok(page) => page,
+            Err(err) => return refused(err),
+        };
+        let input = match params.turn {
+            Some(0) => return refused("turn is a number of steps other than 0"),
+            Some(steps) => DialInput::Turn { steps },
+            None => DialInput::Press,
+        };
+        match self.tools.engine.try_dial(page, params.index, input).await {
             Ok(()) => text("done"),
             Err(err) => engine_error(err),
         }

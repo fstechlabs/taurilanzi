@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use serde::Serialize;
+
 use log::{info, warn};
 use uuid::Uuid;
 
@@ -11,7 +13,7 @@ use super::runtime::Engine;
 use super::screen::Screen;
 use super::snapshot::EngineEvent;
 use crate::config::{Config, DeviceSettings, KnownDevice, derived_id, dock_id, starter_profile};
-use crate::driver::{ConnectionId, DeviceInfo, DeviceModel, Dock, DockEvent, Event};
+use crate::driver::{ConnectionId, DeviceInfo, DeviceModel, Dock, DockEvent, Event, alike};
 use crate::plugins::PluginDock;
 
 /// What new docks start with.
@@ -40,6 +42,20 @@ pub(super) struct Docks {
     pub sessions: BTreeMap<Uuid, Session>,
     /// A dock went away since the app started.
     lost: bool,
+    /// What the user is told about the model of a dock, until they answer or close it.
+    pub notices: BTreeMap<Uuid, ModelNotice>,
+}
+
+/// Docks whose USB identity several models share (the D200 and the D200X) cannot say which they
+/// are: the user is asked when one connects for the first time, and told when one shows it is
+/// another by using a control only that model has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ModelNotice {
+    /// Which of these models it is.
+    Ask { models: Vec<String> },
+    /// It was taken for `from` and is now its model.
+    Learned { from: String },
 }
 
 impl Docks {
@@ -81,6 +97,9 @@ impl Engine {
                 let Some(device) = self.docks.of_connection(connection) else {
                     return;
                 };
+                if !self.learn_model(device, index) {
+                    return;
+                }
                 self.activity.touch();
                 if self.paused {
                     return;
@@ -91,12 +110,38 @@ impl Engine {
                     }
                     return;
                 }
+                if let Some(step) = self.model_of(device).and_then(|m| m.page_step(index)) {
+                    if pressed {
+                        self.step_page(device, isize::from(step));
+                    }
+                    return;
+                }
                 self.emit(EngineEvent::Key {
                     device,
                     index,
                     pressed,
                 });
                 self.on_key(device, index, pressed);
+            }
+            Event::Dial { index, input } => {
+                let Some(device) = self.docks.of_connection(connection) else {
+                    return;
+                };
+                if !self.learn_model(device, index) {
+                    return;
+                }
+                self.activity.touch();
+                if self.paused {
+                    return;
+                }
+                if !self.showing_keys(device) {
+                    if input == crate::driver::DialInput::Press {
+                        self.press_while_away(device);
+                    }
+                    return;
+                }
+                let page = self.current_page_id(device);
+                self.use_dial(page, index, input);
             }
             Event::Disconnected => {
                 self.docks.attached.remove(&connection);
@@ -122,6 +167,7 @@ impl Engine {
             model.name, info.model, info.firmware
         );
         let device = self.known_device(model, &info, simulated);
+        let model = self.known_model(device).unwrap_or(model);
         let mut gestures = Gestures::default();
         gestures.set_timing(super::display::timing(&self.config.preferences));
         self.docks.sessions.insert(
@@ -161,7 +207,14 @@ impl Engine {
         simulated: bool,
     ) -> Uuid {
         let connected = self.docks.ids();
-        let free = |d: &&KnownDevice| d.model == model.id && !connected.contains(&d.id);
+        // A dock that exists only in the app is the model it was asked for, never one alike.
+        let models: Vec<&str> = if simulated {
+            vec![model.id]
+        } else {
+            alike(model).iter().map(|m| m.id).collect()
+        };
+        let free =
+            |d: &&KnownDevice| models.contains(&d.model.as_str()) && !connected.contains(&d.id);
         let same_unit = self
             .config
             .devices
@@ -206,6 +259,10 @@ impl Engine {
         {
             known.serial = Some(info.serial.clone());
             save = true;
+            if !simulated && models.len() > 1 {
+                let models = models.iter().map(|&m| m.to_owned()).collect();
+                self.docks.notices.insert(id, ModelNotice::Ask { models });
+            }
         }
         save |= self.give_a_profile(id);
         if save && let Err(err) = self.save() {
@@ -238,6 +295,82 @@ impl Engine {
                 warn!("could not make a profile for the dock: {err}");
                 false
             }
+        }
+    }
+
+    /// The model a known dock was set to, if this version knows it.
+    fn known_model(&self, device: Uuid) -> Option<&'static DeviceModel> {
+        crate::driver::model(&self.config.device(device)?.model)
+    }
+
+    /// Whether `index` is a control of the dock's model. When it is not, but is one of another
+    /// model of the same identity, the dock is that model: it changes, and the user is told.
+    fn learn_model(&mut self, device: Uuid, index: u8) -> bool {
+        let Some(model) = self.model_of(device) else {
+            return false;
+        };
+        if model.control(index).is_some() {
+            return true;
+        }
+        let Some(other) = alike(model)
+            .into_iter()
+            .find(|m| m.control(index).is_some())
+        else {
+            return false;
+        };
+        info!(
+            "{} used control {index}: it is a {}",
+            model.name, other.name
+        );
+        if let Err(err) = self.set_device_model(device, other.id) {
+            warn!("could not change the model of the dock: {err}");
+            return false;
+        }
+        self.docks.notices.insert(
+            device,
+            ModelNotice::Learned {
+                from: model.id.to_owned(),
+            },
+        );
+        true
+    }
+
+    /// Sets which of the models of its USB identity a dock is. Its keys stay where they are;
+    /// those of controls the other model lacks wait in the configuration.
+    pub(super) fn set_device_model(
+        &mut self,
+        device: Uuid,
+        model: &str,
+    ) -> Result<(), super::CommandError> {
+        let current = self
+            .model_of(device)
+            .ok_or(super::CommandError::UnknownDevice(device))?;
+        let Some(next) = alike(current).into_iter().find(|m| m.id == model) else {
+            return Err(super::CommandError::Invalid(format!(
+                "a {} cannot be a {model}",
+                current.name
+            )));
+        };
+        self.docks.notices.remove(&device);
+        self.changed = true;
+        if next.id == current.id {
+            return Ok(());
+        }
+        if let Some(known) = self.config.device_mut(device) {
+            known.model = next.id.to_owned();
+        }
+        if let Some(session) = self.docks.get_mut(device) {
+            session.model = next;
+        }
+        self.save()?;
+        self.show_current_page(device);
+        self.tell_plugins_of_docks();
+        Ok(())
+    }
+
+    pub(super) fn dismiss_model_notice(&mut self, device: Uuid) {
+        if self.docks.notices.remove(&device).is_some() {
+            self.changed = true;
         }
     }
 
@@ -329,7 +462,7 @@ pub(super) fn plugin_docks(config: &Config) -> Vec<PluginDock> {
                 id: known.id.to_string(),
                 name: name_of(config, known.id),
                 columns: model.columns,
-                rows: model.rows,
+                rows: model.key_rows(),
                 kind: model.plugins.elgato_type,
             })
         })

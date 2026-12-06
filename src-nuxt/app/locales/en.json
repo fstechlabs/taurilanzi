@@ -396,7 +396,8 @@
       "sectionBy": "Plugin by {author}",
       "section": "Plugin",
       "forDials": "It is for dials: a dock without them cannot use it",
-      "otherDock": "It is for other models: this dock cannot use it"
+      "otherDock": "It is for other models: this dock cannot use it",
+      "forKeys": "For keys only, not dials"
     },
     "keys": {
       "space": "Space",
@@ -1048,6 +1049,17 @@
       "empty": "Empty",
       "remove": "Delete key",
       "unsupported": "This dock cannot do what this key does"
+    },
+    "dial": {
+      "label": "Dial {n}",
+      "remove": "Empty the dial"
+    },
+    "pageButton": {
+      "previous": "Previous page",
+      "next": "Next page",
+      "hint": "Click to stand in for the dock's button",
+      "failed": "Could not change the page",
+      "onePage": "This profile has one page only: add another for the button to change pages"
     }
   },
   "editor": {
@@ -1072,7 +1084,8 @@
       "tryHint": "Does the same as pressing it on the dock",
       "clearKey": "Clear key",
       "typeSection": "Type of key",
-      "noMoreActions": "It only does what its type does. Add more actions for it to do more when pressed."
+      "noMoreActions": "It only does what its type does. Add more actions for it to do more when pressed.",
+      "simulate": "Simulate a press"
     },
     "gestures": {
       "press": "Press",
@@ -1084,8 +1097,8 @@
       "try": "Could not try the key.",
       "upload": "Could not upload the image.",
       "icon": "Could not download the icon.",
-        "undo": "Could not undo.",
-        "redo": "Could not redo."
+      "undo": "Could not undo.",
+      "redo": "Could not redo."
     },
     "validation": {
       "urlMissing": "Enter an address",
@@ -1262,6 +1275,25 @@
       "change": "Change the type of key",
       "widgetDescription": "Updates by itself on the dock. Changes are saved automatically.",
       "carouselDescription": "Each press of the key moves on to the next content. Changes are saved automatically."
+    },
+    "dial": {
+      "title": "Dial {number}",
+      "hint": "Dials have no screen: each step of a turn runs the actions of its way, and pressing it runs its own.",
+      "left": "Turn left",
+      "leftHint": "Run once per step.",
+      "right": "Turn right",
+      "rightHint": "Run once per step.",
+      "press": "Press",
+      "pressHint": "Run when the dial is let go: the dock tells of the press then.",
+      "simulate": "Stand in on the computer",
+      "turnLeft": "Left",
+      "pressIt": "Press",
+      "turnRight": "Right",
+      "clear": "Empty the dial",
+      "errors": {
+        "save": "Could not save the dial",
+        "try": "Could not stand in for the dial"
+      }
     }
   },
   "icons": {
@@ -1711,18 +1743,24 @@
       "errors": {
         "focus": "That dock could not be shown",
         "rename": "The dock could not be renamed",
-        "forget": "The dock could not be forgotten"
+        "forget": "The dock could not be forgotten",
+        "model": "The model of the dock could not be changed"
       },
       "model": "Model",
       "serial": "Serial number",
-      "noSerial": "Not connected yet"
+      "noSerial": "Not connected yet",
+      "changeModel": {
+        "menu": "Change the model…",
+        "title": "Model of {name}",
+        "hint": "Choose which dock it is. Its keys stay where they are."
+      }
     },
     "transfer": {
       "title": "Take “{name}” to another dock",
       "hint": "Keys the target dock does not support will be removed.",
       "target": "Dock to take it to",
       "fits": "Every key fits and works on that dock.",
-      "removed": "Left out, as that dock has no place for them:",
+      "removed": "These do not fit on the target dock and will be removed:",
       "unsupported": "With an alert, as that dock cannot do what they do:",
       "key": "{page}: key {number}",
       "move": "Move",
@@ -1733,6 +1771,20 @@
         "plan": "Could not tell what fits on that dock",
         "move": "The profile could not be moved",
         "copy": "The profile could not be copied"
+      },
+      "dial": "{page}: dial {number}"
+    },
+    "dockModel": {
+      "askTitle": "Which dock did you connect?",
+      "askBody": "The computer cannot tell a {models} apart: choose which it is.",
+      "askHint": "A wrong choice is no harm: if the dock uses a dial or a page button, the app puts it right.",
+      "current": "Now",
+      "learnedTitle": "It is a {model}",
+      "learnedBody": "{name} used a dial or a page button only the {to} has, so it is now a {to} and not a {from}. Its profiles stay the same.",
+      "understood": "Got it",
+      "errors": {
+        "choose": "Could not change the model of the dock",
+        "dismiss": "Could not close the notice"
       }
     }
   },

@@ -123,6 +123,35 @@ impl EngineHandle {
             .await?
     }
 
+    pub async fn set_device_model(&self, device: Uuid, model: String) -> Result<(), CommandError> {
+        self.ask(|reply| Command::SetDeviceModel {
+            device,
+            model,
+            reply,
+        })
+        .await?
+    }
+
+    pub async fn dismiss_model_notice(&self, device: Uuid) -> Result<(), CommandError> {
+        self.ask(|reply| Command::DismissModelNotice { device, reply })
+            .await?
+    }
+
+    pub async fn try_dial(
+        &self,
+        page: Uuid,
+        index: u8,
+        input: crate::driver::DialInput,
+    ) -> Result<(), CommandError> {
+        self.ask(|reply| Command::TryDial {
+            page,
+            index,
+            input,
+            reply,
+        })
+        .await?
+    }
+
     pub async fn rename_device(&self, device: Uuid, name: String) -> Result<(), CommandError> {
         self.ask(|reply| Command::RenameDevice {
             device,

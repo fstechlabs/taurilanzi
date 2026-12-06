@@ -66,6 +66,10 @@ pub struct Control {
 pub enum ControlKind {
     /// A key with a screen, drawn as a whole image of this size.
     Key { image: Size },
+    /// A knob without a screen that turns both ways, a step at a time, and is pressed.
+    Dial,
+    /// A button without a screen that moves the dock to the page before (`-1`) or after (`1`).
+    PageButton { step: i8 },
 }
 
 /// The control's place in the grid of the layout, with the cells it spans.
@@ -96,8 +100,9 @@ pub struct Size {
 pub struct PluginIdentity {
     /// Elgato's device type for the Stream Deck with the same keypad, or 0.
     pub elgato_type: u8,
-    /// The model name Ulanzi's plugins filter their actions by.
-    pub ulanzi_model: Option<&'static str>,
+    /// The model names Ulanzi's plugins filter their actions by: its own first, then those of
+    /// the models whose plugins it runs too. Empty for docks Ulanzi's plugins do not know.
+    pub ulanzi_models: Vec<&'static str>,
 }
 
 impl DeviceModel {
@@ -107,9 +112,66 @@ impl DeviceModel {
 
     /// The size a key on `index` is drawn at, if the control has a screen.
     pub fn image_size(&self, index: u8) -> Option<Size> {
-        self.control(index).map(|control| match control.kind {
-            ControlKind::Key { image } => image,
+        self.control(index).and_then(|control| match control.kind {
+            ControlKind::Key { image } => Some(image),
+            ControlKind::Dial | ControlKind::PageButton { .. } => None,
         })
+    }
+
+    /// The screen behind the keys: from the panel's corner to the far edges of the keys with one.
+    /// The whole panel when it has nothing else; less when it has dials or buttons below.
+    pub fn screen(&self) -> Size {
+        self.controls
+            .iter()
+            .filter(|c| matches!(c.kind, ControlKind::Key { .. }))
+            .fold(
+                Size {
+                    width: 0,
+                    height: 0,
+                },
+                |size, c| Size {
+                    width: size.width.max(c.bounds.x + c.bounds.width),
+                    height: size.height.max(c.bounds.y + c.bounds.height),
+                },
+            )
+    }
+
+    /// Which dial `index` is, counted from 0 in the order of the controls, if it is one.
+    pub fn dial_number(&self, index: u8) -> Option<u8> {
+        let dials = self.controls.iter().filter(|c| c.kind == ControlKind::Dial);
+        dials
+            .clone()
+            .position(|c| c.index == index)
+            .map(|at| at as u8)
+    }
+
+    /// Rows of the grid that hold keys: Stream Deck plugins count keys only, not dials.
+    pub fn key_rows(&self) -> u8 {
+        self.controls
+            .iter()
+            .filter(|c| matches!(c.kind, ControlKind::Key { .. }))
+            .map(|c| c.cell.row + c.cell.row_span)
+            .max()
+            .unwrap_or(self.rows)
+    }
+
+    pub fn is_dial(&self, index: u8) -> bool {
+        self.control(index)
+            .is_some_and(|c| c.kind == ControlKind::Dial)
+    }
+
+    /// Controls the configuration puts keys on: keys and dials, not page buttons.
+    pub fn configurable(&self, index: u8) -> bool {
+        self.control(index)
+            .is_some_and(|c| !matches!(c.kind, ControlKind::PageButton { .. }))
+    }
+
+    /// The step of the page button on `index`, if it is one.
+    pub fn page_step(&self, index: u8) -> Option<i8> {
+        match self.control(index)?.kind {
+            ControlKind::PageButton { step } => Some(step),
+            _ => None,
+        }
     }
 
     pub fn indexes(&self) -> impl Iterator<Item = u8> + '_ {
@@ -125,6 +187,15 @@ impl DeviceModel {
             column_span: 1,
         });
         format!("{}_{}", cell.column, cell.row)
+    }
+
+    /// The name Ulanzi's plugins know the model by.
+    pub fn ulanzi_name(&self) -> &'static str {
+        self.plugins
+            .ulanzi_models
+            .first()
+            .copied()
+            .unwrap_or(self.name)
     }
 
     pub fn matches(&self, vendor_id: u16, product_id: u16, interface: i32) -> bool {

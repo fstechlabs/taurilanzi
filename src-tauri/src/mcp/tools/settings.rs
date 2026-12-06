@@ -31,6 +31,14 @@ pub struct RenameDockParams {
 }
 
 #[derive(Deserialize, JsonSchema)]
+pub struct DockModelParams {
+    /// The dock, by an id from get_overview.
+    pub dock: String,
+    /// The id of a model the dock's USB identity may be (`ulanzi.d200`, `ulanzi.d200x`).
+    pub model: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 pub struct PreferencesParams {
     /// Only the fields to change, shaped as `Preferences` (see get_schema): nested objects
     /// merge with what there is.
@@ -86,6 +94,23 @@ impl Assistant {
             Ok(()) => {
                 self.tools.edited(false);
                 text("renamed")
+            }
+            Err(err) => engine_error(err),
+        }
+    }
+
+    #[tool(
+        description = "Sets which model a dock is, when its USB identity is shared by several (a D200 and a D200X look alike to the computer). Its keys stay; those of controls the model lacks wait in the configuration."
+    )]
+    async fn set_dock_model(&self, Parameters(params): Parameters<DockModelParams>) -> Answer {
+        let dock = match parse_id(&params.dock, "dock") {
+            Ok(dock) => dock,
+            Err(err) => return refused(err),
+        };
+        match self.tools.engine.set_device_model(dock, params.model).await {
+            Ok(()) => {
+                self.tools.edited(false);
+                text("the dock is that model now")
             }
             Err(err) => engine_error(err),
         }

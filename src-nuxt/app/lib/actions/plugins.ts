@@ -1,5 +1,6 @@
 import { Puzzle } from '@lucide/vue'
 import type { CatalogEntry, Section } from '~/lib/actions/catalog'
+import { ref } from 'vue'
 import type { DeepReadonly } from 'vue'
 import type { Action, PluginActionInfo, PluginCatalog, PluginInfo } from '~/types/engine'
 // Relative, not `~`: the unit tests import this file and bun does not know that alias.
@@ -33,6 +34,8 @@ export interface InspectedKey {
   model: string
   /** The known dock, which Stream Deck plugins are told. */
   device: string
+  /** On a dial rather than a key. */
+  dial?: boolean
 }
 
 /** The property inspector page of an action, with the query Ulanzi Studio gives it. */
@@ -51,7 +54,7 @@ export function inspectorUrl(catalog: Catalog, plugin: Plugin, action: PluginAct
     // Some SDKs copied from Ulanzi's read it with a capital I.
     actionId: actionid,
     language: catalog.language,
-    controller: 'Keypad',
+    controller: at.dial ? 'Encoder' : 'Keypad',
     device: at.model,
     deviceId: at.device,
   })
@@ -77,6 +80,9 @@ export function newPluginAction(uuid: string, settings: unknown = {}): Action {
   return { type: 'plugin', action: uuid, id: crypto.randomUUID(), settings: structuredClone(settings) }
 }
 
+/** Whether the actions are being picked for a dial, which takes other plugin actions than keys. */
+export const editingDial = ref(false)
+
 /** One section per plugin, with its actions; those it cannot run here show why. `model` is the
  * dock the actions would go on, by model id. */
 export function catalogOf(catalog: Catalog, model: () => string | null = () => null): { sections: Section[], entries: CatalogEntry[] } {
@@ -101,7 +107,7 @@ export function catalogOf(catalog: Catalog, model: () => string | null = () => n
     hidden: !action.visible,
     modal: true,
     get soon() {
-      return unavailable(plugin, action, model())
+      return unavailable(plugin, action, model(), editingDial.value)
     },
     create: () => newPluginAction(action.uuid, action.settings),
     matches: candidate => candidate.type === 'plugin' && candidate.action === action.uuid,
@@ -109,11 +115,12 @@ export function catalogOf(catalog: Catalog, model: () => string | null = () => n
   return { sections, entries }
 }
 
-function unavailable(plugin: Plugin, action: PluginAction, model: string | null) {
-  if (!action.models.length) {
-    return t('actions.plugins.forDials')
+function unavailable(plugin: Plugin, action: PluginAction, model: string | null, dial: boolean) {
+  const models = dial ? action.dial_models : action.models
+  if (!models.length) {
+    return t(dial ? 'actions.plugins.forKeys' : 'actions.plugins.forDials')
   }
-  if (model && !action.models.includes(model)) {
+  if (model && !models.includes(model)) {
     return t('actions.plugins.otherDock')
   }
   return plugin.run.state === 'unavailable' ? plugin.run.reason : undefined

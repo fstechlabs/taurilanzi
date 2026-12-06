@@ -3,12 +3,12 @@ use std::io;
 
 use uuid::Uuid;
 
-use super::actions::Action;
+use super::actions::{Action, MediaKey};
 use super::assets::AssetStore;
 use super::devices::{FIRST_DOCK, first_device};
 use super::model::{
     Appearance, Config, DeviceSettings, Key, KeyKind, LayerConfig, Page, Position, Profile,
-    SCHEMA_VERSION,
+    SCHEMA_VERSION, Turns,
 };
 use super::preferences::{NewKeyStyle, Preferences};
 use crate::driver::{DeviceModel, FIRST_MODEL};
@@ -66,10 +66,9 @@ pub fn starter_profile(
             .is_some_and(|size| size.width as f32 >= BANNER_RATIO * size.height as f32)
     });
     let mut keys = BTreeMap::new();
-    let squares = model
-        .controls
-        .iter()
-        .filter(|control| Some(control.index) != banner.map(|b| b.index));
+    let squares = model.controls.iter().filter(|control| {
+        model.image_size(control.index).is_some() && Some(control.index) != banner.map(|b| b.index)
+    });
     for (control, (label, url, color)) in squares.zip(SAMPLE_LINKS) {
         keys.insert(
             control.index,
@@ -94,6 +93,7 @@ pub fn starter_profile(
                 double_press: Vec::new(),
                 long_press: Vec::new(),
                 second_state: None,
+                turns: None,
             },
         );
     }
@@ -114,6 +114,31 @@ pub fn starter_profile(
                 double_press: Vec::new(),
                 long_press: Vec::new(),
                 second_state: None,
+                turns: None,
+            },
+        );
+    }
+    // On a dock with dials, the last one sets the volume: a sample of what turning does.
+    if let Some(dial) = model.controls.iter().rev().find(|c| model.is_dial(c.index)) {
+        let media = |key| vec![Action::Media { key }];
+        keys.insert(
+            dial.index,
+            Key {
+                kind: None,
+                appearance: Appearance {
+                    background: Background::Solid {
+                        color: Color::BLACK,
+                    },
+                    layers: Vec::new(),
+                },
+                actions: media(MediaKey::Mute),
+                double_press: Vec::new(),
+                long_press: Vec::new(),
+                second_state: None,
+                turns: Some(Turns {
+                    left: media(MediaKey::VolumeDown),
+                    right: media(MediaKey::VolumeUp),
+                }),
             },
         );
     }
@@ -168,6 +193,7 @@ pub fn back_key(assets: &AssetStore, style: &NewKeyStyle) -> io::Result<Key> {
         double_press: Vec::new(),
         long_press: Vec::new(),
         second_state: None,
+        turns: None,
     })
 }
 

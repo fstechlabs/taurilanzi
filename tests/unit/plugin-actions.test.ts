@@ -12,6 +12,7 @@ function action(changes: Partial<PluginActionInfo> = {}): PluginActionInfo {
     icon: 'images/icon.svg',
     inspector: 'inspector/inspector.html',
     models: ['ulanzi.d200'],
+    dial_models: [],
     settings: {},
     visible: true,
     ...changes,

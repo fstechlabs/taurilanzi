@@ -9,7 +9,7 @@ use crate::config::{
     Action, AppRef, Appearance, DeviceSettings, Integration, Key, KnownPlugin, Position,
     Preferences, rules::Problem,
 };
-use crate::driver::DockEvent;
+use crate::driver::{DialInput, DockEvent};
 use crate::hass::HassReport;
 use crate::obs::ObsReport;
 use crate::plugins::PluginInput;
@@ -24,6 +24,8 @@ pub enum CommandError {
     UnknownDevice(Uuid),
     #[error("a key only moves to another place of the same dock")]
     OtherDevice,
+    #[error("a key only moves to a key, and a dial to a dial")]
+    OtherControl,
     #[error("a dock that is connected cannot be forgotten")]
     DeviceConnected,
     #[error("the last dock cannot be forgotten")]
@@ -177,6 +179,24 @@ pub enum Command {
     RenameDevice {
         device: Uuid,
         name: String,
+        reply: Done,
+    },
+    /// Which of the models of its USB identity a dock is.
+    SetDeviceModel {
+        device: Uuid,
+        model: String,
+        reply: Done,
+    },
+    /// Closes what the user was told about the model of a dock.
+    DismissModelNotice {
+        device: Uuid,
+        reply: Done,
+    },
+    /// Turns or presses a dial of `page` as if on the dock.
+    TryDial {
+        page: Uuid,
+        index: u8,
+        input: DialInput,
         reply: Done,
     },
     /// Drops a dock that is not connected, with its profiles.
@@ -399,6 +419,7 @@ impl Command {
                 | Self::DeleteProfile { .. }
                 | Self::Apply { .. }
                 | Self::FocusDevice { .. }
+                | Self::TryDial { .. }
         )
     }
 }

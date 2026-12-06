@@ -144,6 +144,13 @@ impl Engine {
         if from == to {
             return Ok(());
         }
+        if let Some(model) = self.model_of(device)
+            && (model.is_dial(from.index) != model.is_dial(to.index)
+                || !model.configurable(from.index)
+                || !model.configurable(to.index))
+        {
+            return Err(CommandError::OtherControl);
+        }
         let owner = self.owner(from.page)?.id;
         let on_dock = self.config.is_active(owner);
         let profile = self.owner_mut(from.page)?;
@@ -236,6 +243,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         };
         drop_link_to(&mut key, here);
         assert_eq!(key.actions.len(), 2, "lines elsewhere stay");

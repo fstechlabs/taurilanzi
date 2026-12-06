@@ -52,6 +52,13 @@ with the index of each and the size it is drawn at. The Ulanzi D200, which the e
   those apps comes to the front.
 - `transfer_profile` in `apply_changes` takes a profile, or a copy of it, to another dock: keys go
   to the same place in its grid, and those it has no place for are left out.
+- Some docks have dials, such as the Ulanzi D200X: the D200's keys plus, in a row below, two page
+  buttons (15 and 16, which take no key) and three dials (17, 18 and 19, left to right). A dial has
+  no screen: its key has a plain black `appearance` with no layers, no kind or `basic`, no gestures
+  and no second state. `turns.left` and `turns.right` run once per step of a turn, and `actions`
+  when the dial is pressed. `use_dial` tries one. A plugin action on a dial must be one the plugin
+  made for dials, and hears every turn and press itself.
+- A D200 and a D200X look the same to the computer: `set_dock_model` says which a dock is.
 
 ## Anatomy of a key
 
@@ -178,7 +185,8 @@ Check these before sending:
 9. OBS and Home Assistant actions and widgets point to an integration of the right kind by its id
    (`integrations` of `get_overview`). Add one with `save_integration` if there is none.
 10. A key with a second state has no gestures.
-11. Required texts are not blank: `type_text.text`, `hotkey.keys.key`, `open.path`, OBS scene and
+11. Only a dial has `turns`, and its lists never hold `open_page` nor a plugin action.
+12. Required texts are not blank: `type_text.text`, `hotkey.keys.key`, `open.path`, OBS scene and
     source names, Home Assistant entity ids (`light.kitchen`).
 
 ## Recipes

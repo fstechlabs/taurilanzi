@@ -22,7 +22,8 @@ Estimated share (mean of the share of Amazon EU reviews and of Amazon US monthly
 ## Ulanzi (`ulanzi`)
 
 Ulanzi's own hardware: a Rockchip SoC running Linux, not Mirabox's. USB `2207:0019` for the
-D200, D200H and D200X. The D200 is driven in `driver/ulanzi/`.
+D200, D200H and D200X. The D200 and the D200X are driven in `driver/ulanzi/` (fact sheet in
+`docs/devices/ulanzi.md`).
 
 - Framing: report ID `0x00` + 1024 bytes; `7C 7C`, 2-byte command (big-endian), 4-byte length
   (little-endian). Pages go as a ZIP with a JSON manifest and PNGs; a padding entry first keeps

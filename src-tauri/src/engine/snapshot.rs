@@ -78,6 +78,8 @@ pub struct DeviceSummary {
     pub page: Uuid,
     pub profiles: u32,
     pub screen: ScreenMode,
+    /// What the user is to be told about its model.
+    pub model_notice: Option<super::docks::ModelNotice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]

@@ -365,6 +365,7 @@
     "noActiveProfile": "No hay ningún perfil activo.",
     "unknownDevice": "Ese dock ya no existe.",
     "otherDevice": "Una tecla solo se puede mover dentro del mismo dock.",
+    "otherControl": "Una tecla solo se puede mover a otra tecla, y una rueda a otra rueda.",
     "deviceConnected": "No se puede olvidar un dock mientras está conectado: desconéctalo primero.",
     "lastDevice": "No se puede olvidar el único dock que conoce la app.",
     "unknownProfile": "Ese perfil ya no existe.",

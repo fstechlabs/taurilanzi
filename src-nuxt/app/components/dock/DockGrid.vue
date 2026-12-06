@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { keyAspect, placement } from '~/lib/dock'
+import { dialNumber, keyAspect, placement } from '~/lib/dock'
 
 const props = defineProps<{ page: string, selected?: number | null, compact?: boolean }>()
 const emit = defineEmits<{ select: [index: number] }>()
@@ -19,6 +19,11 @@ function configured(index: number) {
   return Boolean(page.value?.keys[index])
 }
 
+function turns(index: number) {
+  const dial = page.value?.keys[index]?.turns
+  return Boolean(dial && (dial.left?.length || dial.right?.length))
+}
+
 function unsupported(index: number) {
   return Boolean(snapshot.value?.unsupported.some(s => s.page === props.page && s.index === index))
 }
@@ -31,23 +36,47 @@ function unsupported(index: number) {
   >
     <slot name="header" />
     <div v-if="model" class="relative w-full" :style="{ aspectRatio: face }" :data-dock-model="model.id">
-      <DockKey
-        v-for="control in model.controls"
-        :key="control.index"
-        :page="props.page"
-        :index="control.index"
-        :aspect="keyAspect(model, control.index)"
-        :style="placement(model, control)"
-        :image-url="keyImageUrl(props.page, control.index)"
-        :configured="configured(control.index)"
-        :unsupported="unsupported(control.index)"
-        :pressed="onDock && pressed.has(control.index)"
-        :selected="props.selected === control.index"
-        :compact="props.compact"
-        @select="emit('select', $event)"
-      >
-        <slot name="key" :index="control.index" />
-      </DockKey>
+      <template v-for="control in model.controls" :key="control.index">
+        <DockDial
+          v-if="control.kind.type === 'dial'"
+          :page="props.page"
+          :index="control.index"
+          :number="dialNumber(model, control.index)"
+          :style="placement(model, control)"
+          :configured="configured(control.index)"
+          :turns="turns(control.index)"
+          :unsupported="unsupported(control.index)"
+          :selected="props.selected === control.index"
+          :compact="props.compact"
+          @select="emit('select', $event)"
+        >
+          <slot name="key" :index="control.index" />
+        </DockDial>
+        <DockPageButton
+          v-else-if="control.kind.type === 'page_button'"
+          :page="props.page"
+          :index="control.index"
+          :step="control.kind.step"
+          :style="placement(model, control)"
+          :compact="props.compact"
+        />
+        <DockKey
+          v-else
+          :page="props.page"
+          :index="control.index"
+          :aspect="keyAspect(model, control.index)"
+          :style="placement(model, control)"
+          :image-url="keyImageUrl(props.page, control.index)"
+          :configured="configured(control.index)"
+          :unsupported="unsupported(control.index)"
+          :pressed="onDock && pressed.has(control.index)"
+          :selected="props.selected === control.index"
+          :compact="props.compact"
+          @select="emit('select', $event)"
+        >
+          <slot name="key" :index="control.index" />
+        </DockKey>
+      </template>
     </div>
   </div>
 </template>

@@ -6,7 +6,10 @@ const WIDE = 1.6
 /** The size a key on `index` is drawn at. */
 export function keySize(model: DeviceModel | null, index: number) {
   const control = model?.controls.find(c => c.index === index)
-  return control ? control.kind.image : { width: 196, height: 196 }
+  if (!control) {
+    return { width: 196, height: 196 }
+  }
+  return control.kind.type === 'key' ? control.kind.image : { width: control.bounds.width, height: control.bounds.height }
 }
 
 /** Width over height of the key on `index`. */
@@ -40,4 +43,18 @@ export function placement(model: DeviceModel, control: Control) {
 export function keyName(model: DeviceModel | null, index: number) {
   const cell = model?.controls.find(c => c.index === index)?.cell
   return cell ? `${cell.column}_${cell.row}` : `${index % 5}_${Math.floor(index / 5)}`
+}
+
+export function controlOf(model: DeviceModel | null, index: number) {
+  return model?.controls.find(c => c.index === index) ?? null
+}
+
+/** A knob without a screen that turns and is pressed. */
+export function isDial(model: DeviceModel | null, index: number) {
+  return controlOf(model, index)?.kind.type === 'dial'
+}
+
+/** Which dial it is, from 1 on the left. */
+export function dialNumber(model: DeviceModel | null, index: number) {
+  return (model?.controls.filter(c => c.kind.type === 'dial').findIndex(c => c.index === index) ?? -1) + 1
 }

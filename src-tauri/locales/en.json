@@ -365,6 +365,7 @@
     "noActiveProfile": "No profile is active.",
     "unknownDevice": "That dock no longer exists.",
     "otherDevice": "A key can only move within the same dock.",
+    "otherControl": "A key only moves to another key, and a dial to another dial.",
     "deviceConnected": "A dock cannot be forgotten while it is connected: disconnect it first.",
     "lastDevice": "The only dock the app knows cannot be forgotten.",
     "unknownProfile": "That profile no longer exists.",

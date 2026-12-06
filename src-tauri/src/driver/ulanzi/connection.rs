@@ -8,8 +8,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::page_archive::{self, Scope};
-use super::protocol::{self, Command, inbound};
-use super::{KEY_COUNT, WIDE_KEY};
+use super::protocol::{self, Command, Input, inbound};
 use crate::driver::device::DeviceInfo;
 use crate::driver::dock::{Event, Reporter, Request};
 
@@ -211,17 +210,16 @@ impl Worker<'_> {
             return;
         };
         match message.command {
-            inbound::KEY if message.payload.len() >= 4 => {
-                let index = message.payload[1];
-                let pressed = message.payload[3] == 1;
-                // Docks of the same id with more controls, as the D200X with its dials, report
-                // them here too: what is not a key of the D200 is not read as one.
-                if index < KEY_COUNT || index == WIDE_KEY {
+            // Every control of the family reports here; the engine knows which the model has.
+            inbound::KEY => match protocol::decode_input(&message.payload) {
+                Some(Input::Key { index, pressed }) => {
                     self.events.send(Event::Key { index, pressed });
-                } else {
-                    debug!("ignored d200 input {index}");
                 }
-            }
+                Some(Input::Dial { index, input }) => {
+                    self.events.send(Event::Dial { index, input });
+                }
+                None => debug!("ignored ulanzi input {:02x?}", message.payload),
+            },
             // The dock may answer the info request more than once per connection.
             inbound::DEVICE_INFO if !self.announced => match parse_device_info(&message.payload) {
                 Some(device_info) => {

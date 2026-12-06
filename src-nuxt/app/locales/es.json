@@ -396,7 +396,8 @@
       "sectionBy": "Plugin de {author}",
       "section": "Plugin",
       "forDials": "Es para diales: un dock sin ellos no la puede usar",
-      "otherDock": "Es para otros modelos: este dock no la puede usar"
+      "otherDock": "Es para otros modelos: este dock no la puede usar",
+      "forKeys": "Solo para teclas, no para ruedas"
     },
     "keys": {
       "space": "Espacio",
@@ -1048,6 +1049,17 @@
       "empty": "Vacía",
       "remove": "Eliminar tecla",
       "unsupported": "Este dock no puede hacer lo que hace esta tecla"
+    },
+    "dial": {
+      "label": "Rueda {n}",
+      "remove": "Vaciar la rueda"
+    },
+    "pageButton": {
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "hint": "Pulsa para simular el botón del dock",
+      "failed": "No se pudo cambiar de página",
+      "onePage": "Este perfil solo tiene una página: añade otra para que el botón cambie de página"
     }
   },
   "editor": {
@@ -1072,7 +1084,8 @@
       "tryHint": "Hace lo mismo que pulsarla en el dock",
       "clearKey": "Vaciar tecla",
       "typeSection": "Tipo de tecla",
-      "noMoreActions": "Solo hace lo de su tipo. Añade más acciones para que haga algo más al pulsarla."
+      "noMoreActions": "Solo hace lo de su tipo. Añade más acciones para que haga algo más al pulsarla.",
+      "simulate": "Simular pulsación"
     },
     "gestures": {
       "press": "Pulsación",
@@ -1084,8 +1097,8 @@
       "try": "No se pudo probar la tecla.",
       "upload": "No se pudo subir la imagen.",
       "icon": "No se pudo descargar el icono.",
-        "undo": "No se pudo deshacer.",
-        "redo": "No se pudo rehacer."
+      "undo": "No se pudo deshacer.",
+      "redo": "No se pudo rehacer."
     },
     "validation": {
       "urlMissing": "Escribe una dirección",
@@ -1262,6 +1275,25 @@
       "change": "Cambiar el tipo de tecla",
       "widgetDescription": "Se actualiza sola en el dock. Los cambios se guardan solos.",
       "carouselDescription": "Cada pulsación de la tecla pasa al siguiente contenido. Los cambios se guardan solos."
+    },
+    "dial": {
+      "title": "Rueda {number}",
+      "hint": "Las ruedas no tienen pantalla: cada muesca al girar hace las acciones de su sentido, y al pulsarla hace las suyas.",
+      "left": "Girar a la izquierda",
+      "leftHint": "Se hacen una vez por cada muesca.",
+      "right": "Girar a la derecha",
+      "rightHint": "Se hacen una vez por cada muesca.",
+      "press": "Pulsar",
+      "pressHint": "Se hacen al soltar la rueda: el dock avisa de la pulsación al soltarla.",
+      "simulate": "Simular en el ordenador",
+      "turnLeft": "Izquierda",
+      "pressIt": "Pulsar",
+      "turnRight": "Derecha",
+      "clear": "Vaciar la rueda",
+      "errors": {
+        "save": "No se pudo guardar la rueda",
+        "try": "No se pudo simular la rueda"
+      }
     }
   },
   "icons": {
@@ -1711,18 +1743,24 @@
       "errors": {
         "focus": "No se ha podido mostrar ese dock",
         "rename": "No se ha podido renombrar el dock",
-        "forget": "No se ha podido olvidar el dock"
+        "forget": "No se ha podido olvidar el dock",
+        "model": "No se ha podido cambiar el modelo del dock"
       },
       "model": "Modelo",
       "serial": "Número de serie",
-      "noSerial": "Aún no se ha conectado"
+      "noSerial": "Aún no se ha conectado",
+      "changeModel": {
+        "menu": "Cambiar el modelo…",
+        "title": "Modelo de {name}",
+        "hint": "Elige qué dock es. Sus teclas siguen donde están."
+      }
     },
     "transfer": {
       "title": "Llevar «{name}» a otro dock",
       "hint": "Se eliminarán las teclas que el dock destino no soporte.",
       "target": "Dock de destino",
       "fits": "Todas las teclas caben y funcionan en ese dock.",
-      "removed": "Se quedan fuera, porque ese dock no tiene su sitio:",
+      "removed": "Las siguientes teclas no entran en el dock destino y serán eliminadas:",
       "unsupported": "Van con un aviso, porque ese dock no puede hacer lo que hacen:",
       "key": "{page}: tecla {number}",
       "move": "Mover",
@@ -1733,6 +1771,20 @@
         "plan": "No se ha podido ver qué cabe en ese dock",
         "move": "No se ha podido mover el perfil",
         "copy": "No se ha podido copiar el perfil"
+      },
+      "dial": "{page}: rueda {number}"
+    },
+    "dockModel": {
+      "askTitle": "¿Qué dock has conectado?",
+      "askBody": "El ordenador no distingue un {models}: elige cuál es.",
+      "askHint": "Si eliges mal no pasa nada: si el dock usa una rueda o un botón de página, la app lo corrige sola.",
+      "current": "Ahora",
+      "learnedTitle": "Es un {model}",
+      "learnedBody": "{name} ha usado una rueda o un botón de página que solo tiene el {to}, así que ahora es un {to} y no un {from}. Sus perfiles siguen igual.",
+      "understood": "Entendido",
+      "errors": {
+        "choose": "No se pudo cambiar el modelo del dock",
+        "dismiss": "No se pudo cerrar el aviso"
       }
     }
   },

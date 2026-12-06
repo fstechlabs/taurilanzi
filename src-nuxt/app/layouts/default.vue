@@ -31,6 +31,7 @@ onBeforeUnmount(() => window.removeEventListener('contextmenu', blockNativeMenu)
     <AppStatusBar />
     <ContextMenu />
     <CloudJoinDialog />
+    <DockModelNotice />
     <AppToasts>
       <UpdateOffer />
     </AppToasts>

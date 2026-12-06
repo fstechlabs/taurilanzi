@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ArrowRight, Check, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, Check, Info, TriangleAlert } from '@lucide/vue'
 import { commands } from '~/ipc/bindings'
+import { dialNumber, isDial } from '~/lib/dock'
 import { failure } from '~/lib/errors'
 import type { TransferPlan } from '~/types/engine'
 
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ profileId: string, profileName: string }>()
 
-const { snapshot } = useEngine()
+const { snapshot, model } = useEngine()
 const { t } = useI18n()
 
 /** The docks the profile can go to: every one but its own. */
@@ -39,7 +40,11 @@ watch([target, open], async ([device, visible]) => {
 
 const fits = computed(() => Boolean(plan.value && !plan.value.removed.length && !plan.value.unsupported.length))
 
+/** A key or a dial of the profile's own dock, as the editor names it. */
 function describe(key: { page_name: string, index: number }) {
+  if (isDial(model.value, key.index)) {
+    return t('shell.transfer.dial', { page: key.page_name, number: dialNumber(model.value, key.index) })
+  }
   return t('shell.transfer.key', { page: key.page_name, number: key.index + 1 })
 }
 
@@ -83,36 +88,50 @@ async function transfer(copy: boolean) {
             </SelectItem>
           </SelectContent>
         </Select>
-        <p v-if="fits" class="flex items-center gap-2 text-emerald-400" data-transfer-fits>
+        <div v-if="fits" class="flex items-center gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-300" data-transfer-fits>
           <Check class="size-4 shrink-0" />
           {{ t('shell.transfer.fits') }}
-        </p>
+        </div>
         <template v-else-if="plan">
-          <div v-if="plan.removed.length" class="flex flex-col gap-1" data-transfer-removed>
-            <p class="text-xs font-medium text-muted-foreground">
-              {{ t('shell.transfer.removed') }}
-            </p>
-            <ul class="max-h-28 overflow-y-auto text-xs">
-              <li v-for="key in plan.removed" :key="`${key.page}:${key.index}`">
-                {{ describe(key) }}
-              </li>
-            </ul>
+          <div v-if="plan.removed.length" class="flex gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200" data-transfer-removed>
+            <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-400" />
+            <div class="flex min-w-0 flex-col gap-2">
+              <p class="text-xs font-medium">
+                {{ t('shell.transfer.removed') }}
+              </p>
+              <ul class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                <li
+                  v-for="key in plan.removed"
+                  :key="`${key.page}:${key.index}`"
+                  class="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[11px]"
+                >
+                  {{ describe(key) }}
+                </li>
+              </ul>
+            </div>
           </div>
-          <div v-if="plan.unsupported.length" class="flex flex-col gap-1" data-transfer-unsupported>
-            <p class="flex items-center gap-1.5 text-xs font-medium text-amber-300">
-              <TriangleAlert class="size-3.5" />
-              {{ t('shell.transfer.unsupported') }}
-            </p>
-            <ul class="max-h-28 overflow-y-auto text-xs">
-              <li v-for="key in plan.unsupported" :key="`${key.page}:${key.index}`">
-                {{ describe(key) }}
-              </li>
-            </ul>
+          <div v-if="plan.unsupported.length" class="flex gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200" data-transfer-unsupported>
+            <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-400" />
+            <div class="flex min-w-0 flex-col gap-2">
+              <p class="text-xs font-medium">
+                {{ t('shell.transfer.unsupported') }}
+              </p>
+              <ul class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                <li
+                  v-for="key in plan.unsupported"
+                  :key="`${key.page}:${key.index}`"
+                  class="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[11px]"
+                >
+                  {{ describe(key) }}
+                </li>
+              </ul>
+            </div>
           </div>
         </template>
-        <p v-if="plan?.only_profile" class="text-xs text-muted-foreground" data-transfer-only>
+        <div v-if="plan?.only_profile" class="flex gap-2.5 rounded-lg border bg-neutral-800/40 p-3 text-xs text-muted-foreground" data-transfer-only>
+          <Info class="mt-0.5 size-4 shrink-0" />
           {{ t('shell.transfer.onlyProfile') }}
-        </p>
+        </div>
         <p v-if="error" class="text-xs text-destructive">
           {{ error }}
         </p>

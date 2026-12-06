@@ -15,12 +15,20 @@ multi-device base is in place: this describes it as built, then what a new model
   key size; Ulanzi plugins get the model's name and the key's place in its grid.
 - The UI draws the dock the editor shows from its model, lists every known dock, and moves or
   copies profiles between docks. MCP sees every dock with its layout.
-- Only one model exists yet: `ulanzi.d200`, in the `ulanzi` family.
+- Models: `ulanzi.d200` and `ulanzi.d200x`, in the `ulanzi` family.
+- Dials without a screen (`ControlKind::Dial`) and page buttons (`ControlKind::PageButton`), from
+  the D200X: a dial's key keeps its turns in `Key.turns` and runs `actions` when pressed
+  (`engine/dials.rs`); plugins hear `dialdown`/`dialup`/`dialrotate` (Ulanzi) and
+  `dialDown`/`dialUp`/`dialRotate` (Stream Deck, `controller: "Encoder"`). Page buttons take no
+  key and move the dock a page.
+- Models that share a USB identity (`catalog::alike`): the first listed is attached, the user is
+  asked which it is when a unit connects for the first time (`ModelNotice::Ask`), and a dock that
+  uses a control only another of them has becomes that model (`ModelNotice::Learned`).
 
 What is not there yet, and comes with the first model that needs it:
 
-- Controls other than keys with a screen (dials, touch strips, buttons, information screens), and
-  their events in the engine and the plugin SDKs (`dialRotate`, `setFeedback`…).
+- Dials with a screen, touch strips and information screens, and the feedback layouts plugins draw
+  on them (`setFeedback`, `setFeedbackLayout`).
 - Image formats other than PNG, and rotation or mirroring of images (`encoding.rs`).
 - Transports other than HID (a shared `serial.rs`).
 - Margins of widgets relative to the key's size: texts, borders and the status badges already
@@ -70,7 +78,7 @@ them through `dock_models`, the engine and the plugin host read them, MCP descri
 - `panel`: the face in pixels; `columns`, `rows`: the grid.
 - `controls`: each `{ index, kind, cell: { row, column, row_span, column_span }, bounds }`.
   `index` is where its key is kept in a page (`Page.keys` is a map from it), unique within the
-  model. `kind` is `Key { image: Size }` today. The D200 numbers its keys 0–13 as its firmware
+  model. `kind` is `Key { image: Size }`, `Dial` or `PageButton { step }`. The D200 numbers its keys 0–13 as its firmware
   does, the wide key 13 spanning two columns.
 - `sleep_minutes`: what the firmware offers; `firmware_press_effect`; `screensaver` (the device
   keeps a picture of the panel of its own).
@@ -84,7 +92,7 @@ them through `dock_models`, the engine and the plugin host read them, MCP descri
   family's worker with the device, a `Receiver<Request>` and a `Reporter`.
 - Events, each tagged with its connection: `Attached { model, dock }` as the worker starts,
   `Connected(DeviceInfo)` once the device told who it is (identity first, see safety.md),
-  `Key { index, pressed }`, `Disconnected` when the worker ends. The watcher finds the device again
+  `Key { index, pressed }` (keys and buttons), `Dial { index, input }`, `Disconnected` when the worker ends. The watcher finds the device again
   when it comes back, as a new connection.
 - Requests: brightness, sleep, set some keys, replace the page, store the screensaver. Images
   arrive rendered at the control's size. A newer image for a key replaces a queued one.

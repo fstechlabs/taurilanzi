@@ -27,6 +27,12 @@ export const commands = {
 	/**  The dock the editor shows. */
 	focusDevice: (device: string) => typedError<null, IpcError>(__TAURI_INVOKE("focus_device", { device })),
 	renameDevice: (device: string, name: string) => typedError<null, IpcError>(__TAURI_INVOKE("rename_device", { device, name })),
+	/**  Which of the models of its USB identity a dock is (a D200 or a D200X). */
+	setDeviceModel: (device: string, model: string) => typedError<null, IpcError>(__TAURI_INVOKE("set_device_model", { device, model })),
+	/**  Closes what the window tells about the model of a dock. */
+	dismissModelNotice: (device: string) => typedError<null, IpcError>(__TAURI_INVOKE("dismiss_model_notice", { device })),
+	/**  Turns or presses a dial of a page as if on the dock. */
+	tryDial: (page: string, index: number, input: DialInput) => typedError<null, IpcError>(__TAURI_INVOKE("try_dial", { page, index, input })),
 	/**  Drops a dock that is not connected, with its profiles. */
 	forgetDevice: (device: string) => typedError<null, IpcError>(__TAURI_INVOKE("forget_device", { device })),
 	/**  What taking a profile to another dock would leave out, and what would not work there. */
@@ -385,7 +391,11 @@ export type Control = {
 
 export type ControlKind = 
 /**  A key with a screen, drawn as a whole image of this size. */
-{ type: "key"; image: Size };
+{ type: "key"; image: Size } | 
+/**  A knob without a screen that turns both ways, a step at a time, and is pressed. */
+{ type: "dial" } | 
+/**  A button without a screen that moves the dock to the page before (`-1`) or after (`1`). */
+{ type: "page_button"; step: number };
 
 /**
  *  The renderer never reads it: it draws the edited asset as it is. The image is scaled to
@@ -457,7 +467,14 @@ export type DeviceSummary = {
 	page: string,
 	profiles: number,
 	screen: ScreenMode,
+	/**  What the user is to be told about its model. */
+	model_notice: ModelNotice | null,
 };
+
+/**  What a dial did. */
+export type DialInput = { type: "press" } | { type: "release" } | 
+/**  Steps clockwise when positive, counter-clockwise when negative. */
+{ type: "turn"; steps: number };
 
 export type ErrorKind = "not_found" | "invalid" | "conflict" | 
 /**  The engine is starting or has stopped. */
@@ -752,6 +769,11 @@ export type Key = {
 	long_press: Action[],
 	/**  A key with two states shows and does this every other press. Not with gestures. */
 	second_state: KeyState | null,
+	/**
+	 *  What a dial does as it turns, once per step. Only dials have it; a dial runs `actions`
+	 *  when pressed.
+	 */
+	turns?: Turns | null,
 };
 
 export type KeyChanged = {
@@ -867,6 +889,17 @@ export type MissingReason =
 /**  Installing it failed; sync tries again next time. */
 "failed";
 
+/**
+ *  Docks whose USB identity several models share (the D200 and the D200X) cannot say which they
+ *  are: the user is asked when one connects for the first time, and told when one shows it is
+ *  another by using a control only that model has.
+ */
+export type ModelNotice = 
+/**  Which of these models it is. */
+{ type: "ask"; models: string[] } | 
+/**  It was taken for `from` and is now its model. */
+{ type: "learned"; from: string };
+
 /**  How a key looks when it is created, from the inspector, a line on the canvas or a new page. */
 export type NewKeyStyle = {
 	background?: Color,
@@ -964,8 +997,10 @@ export type PluginActionInfo = {
 	icon: string | null,
 	/**  Its property inspector page, relative to the plugin folder. */
 	inspector: string | null,
-	/**  The dock models it can go on a key of, by id: dials are not supported yet. */
+	/**  The dock models it can go on a key of, by id. */
 	models: string[],
+	/**  The dock models it can go on a dial of, by id. */
+	dial_models: string[],
 	/**  What a new key of it starts with. */
 	settings: any,
 	/**
@@ -990,8 +1025,11 @@ export type PluginCatalog = {
 export type PluginIdentity = {
 	/**  Elgato's device type for the Stream Deck with the same keypad, or 0. */
 	elgato_type: number,
-	/**  The model name Ulanzi's plugins filter their actions by. */
-	ulanzi_model: string | null,
+	/**
+	 *  The model names Ulanzi's plugins filter their actions by: its own first, then those of
+	 *  the models whose plugins it runs too. Empty for docks Ulanzi's plugins do not know.
+	 */
+	ulanzi_models: string[],
 };
 
 export type PluginInfo = {
@@ -1231,6 +1269,14 @@ export type TransferredKey = {
 	page: string,
 	page_name: string,
 	index: number,
+};
+
+/**  The actions of a dial for each way it turns. */
+export type Turns = {
+	/**  Counter-clockwise. */
+	left?: Action[],
+	/**  Clockwise. */
+	right?: Action[],
 };
 
 /**  The update the window offers to install, or the one being installed. */

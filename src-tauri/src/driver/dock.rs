@@ -89,11 +89,28 @@ pub enum Event {
     },
     /// The device told who it is, and takes images from now on.
     Connected(DeviceInfo),
+    /// A key or a button went down or up.
     Key {
         index: u8,
         pressed: bool,
     },
+    Dial {
+        index: u8,
+        input: DialInput,
+    },
     Disconnected,
+}
+
+/// What a dial did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum DialInput {
+    Press,
+    Release,
+    /// Steps clockwise when positive, counter-clockwise when negative.
+    Turn {
+        steps: i8,
+    },
 }
 
 #[derive(Debug)]

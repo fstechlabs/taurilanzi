@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::plugins::manifest::{Manifest, this_platform};
 use crate::plugins::registry::Plugin;
-use crate::plugins::ulanzi::protocol::{device_of, size_of, text};
+use crate::plugins::ulanzi::protocol::{device_of, dial_of, size_of, text};
 /// What plugins made for Stream Dock are told the host is: a Stream Dock recent enough for every
 /// plugin of its store, whose SDKs take a version 5 or later for another app of Mirabox's.
 pub const STREAM_DOCK_VERSION: &str = "3.10.191.0421";
@@ -50,6 +50,8 @@ pub struct Shown {
     pub key: String,
     pub device: String,
     pub size: (u32, u32),
+    /// Which dial it is on, from the left, if it is on one.
+    pub dial: Option<u8>,
 }
 
 /// The instances of one plugin on the dock and the state of each, which these plugins are told
@@ -197,8 +199,9 @@ fn key_payload(
     key: &str,
     (width, height): (u32, u32),
     state: u32,
+    dial: Option<u8>,
 ) -> Value {
-    json!({
+    let mut payload = json!({
         "settings": settings,
         "coordinates": coordinates(key),
         "controller": "Keypad",
@@ -207,7 +210,13 @@ fn key_payload(
         "resources": resources,
         "width": width,
         "height": height,
-    })
+    });
+    // A dial is an encoder, counted from the left in a row of its own.
+    if let Some(dial) = dial {
+        payload["controller"] = json!("Encoder");
+        payload["coordinates"] = json!({ "column": dial, "row": 0 });
+    }
+    payload
 }
 
 /// The events of this protocol for a message the engine sends in Ulanzi's shape to one side of
@@ -230,6 +239,7 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
     let size = size_of(message)
         .or_else(|| shown.map(|s| s.size))
         .unwrap_or(KEY_SIZE);
+    let dial = dial_of(message).or_else(|| shown.and_then(|s| s.dial));
     let device = device.as_str();
     let settings = || {
         message
@@ -262,6 +272,7 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
                     key: key.clone(),
                     device: device.to_owned(),
                     size,
+                    dial,
                 },
             );
             let state = contexts.state(&context);
@@ -270,7 +281,7 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
                 &action,
                 &context,
                 device,
-                key_payload(settings(), resources(), &key, size, state),
+                key_payload(settings(), resources(), &key, size, state, dial),
             )]
         }
         ("setactive", Side::Main) if message.get("active") == Some(&Value::Bool(false)) => {
@@ -296,8 +307,30 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
                 &action,
                 &context,
                 device,
-                key_payload(settings(), resources(), &key, size, state),
+                key_payload(settings(), resources(), &key, size, state, dial),
             )]
+        }
+        (cmd @ ("dialdown" | "dialup" | "dialrotate"), Side::Main) => {
+            let mut payload = json!({
+                "controller": "Encoder",
+                "coordinates": { "column": dial.unwrap_or_default(), "row": 0 },
+                "settings": settings(),
+                "resources": resources(),
+            });
+            let event = match cmd {
+                "dialdown" => "dialDown",
+                "dialup" => "dialUp",
+                _ => {
+                    payload["ticks"] = json!(if text(message, "rotateEvent") == "left" {
+                        -1
+                    } else {
+                        1
+                    });
+                    payload["pressed"] = json!(false);
+                    "dialRotate"
+                }
+            };
+            vec![about(event, &action, &context, device, payload)]
         }
         // These plugins only hear keys go down and up: a press that did not come from the dock,
         // or one the dock kept to tell gestures apart, is both.
@@ -318,7 +351,7 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
                         &action,
                         &context,
                         device,
-                        key_payload(settings(), resources(), &key, size, state),
+                        key_payload(settings(), resources(), &key, size, state, dial),
                     )
                 })
                 .collect()
@@ -338,7 +371,7 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
                 &action,
                 &context,
                 device,
-                key_payload(settings(), resources(), &key, size, state),
+                key_payload(settings(), resources(), &key, size, state, dial),
             ))]
         }
         ("didReceiveResources", _) => {
@@ -348,7 +381,7 @@ pub fn outgoing(message: &Value, side: Side, contexts: &mut Contexts) -> Vec<Val
                 &action,
                 &context,
                 device,
-                key_payload(settings(), resources(), &key, size, state),
+                key_payload(settings(), resources(), &key, size, state, dial),
             ))]
         }
         ("didReceiveGlobalSettings", _) => vec![answer(json!({
@@ -369,7 +402,7 @@ fn disappear(contexts: &mut Contexts, context: &str, settings: Value) -> Vec<Val
         &gone.action,
         context,
         &gone.device,
-        key_payload(settings, json!({}), &gone.key, gone.size, state),
+        key_payload(settings, json!({}), &gone.key, gone.size, state, gone.dial),
     )]
 }
 
@@ -437,6 +470,7 @@ mod tests {
             model: "D200".into(),
             width: if wide { 452 } else { 196 },
             height: 196,
+            dial: None,
         };
         key_fields(settings, &dock)
     }

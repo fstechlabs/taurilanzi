@@ -93,7 +93,9 @@ impl Engine {
                 };
                 match place(index) {
                     None => plan.removed.push(at),
-                    Some(_) if !self.key_runs_on(key, to) => plan.unsupported.push(at),
+                    Some(at_index) if !self.key_runs_on(key, to, at_index) => {
+                        plan.unsupported.push(at)
+                    }
                     Some(_) => {}
                 }
             }
@@ -298,8 +300,8 @@ impl Engine {
     }
 
     /// Whether every action of a key can run on a dock of this model.
-    pub(super) fn key_runs_on(&self, key: &Key, model: &DeviceModel) -> bool {
-        plugin_action(key).is_none_or(|(action, _, _)| self.plugin_runs_on(action, model))
+    pub(super) fn key_runs_on(&self, key: &Key, model: &DeviceModel, index: u8) -> bool {
+        plugin_action(key).is_none_or(|(action, _, _)| self.plugin_runs_on(action, model, index))
     }
 }
 
@@ -314,6 +316,11 @@ pub(super) fn actions_mut(key: &mut Key) -> impl Iterator<Item = &mut Action> {
                 .iter_mut()
                 .flat_map(|state| &mut state.actions),
         )
+        .chain(
+            key.turns
+                .iter_mut()
+                .flat_map(|turns| turns.left.iter_mut().chain(&mut turns.right)),
+        )
 }
 
 /// Drops the switches to profiles that `keep` turns down.
@@ -325,6 +332,10 @@ pub(super) fn keep_switches_to(key: &mut Key, keep: impl Fn(Uuid) -> bool) {
     key.actions.retain(stays);
     key.double_press.retain(stays);
     key.long_press.retain(stays);
+    if let Some(turns) = &mut key.turns {
+        turns.left.retain(stays);
+        turns.right.retain(stays);
+    }
     if let Some(state) = &mut key.second_state {
         state.actions.retain(stays);
     }

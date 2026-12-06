@@ -128,6 +128,7 @@ mod tests {
                 appearance,
                 actions,
             }),
+            turns: None,
         }
     }
 

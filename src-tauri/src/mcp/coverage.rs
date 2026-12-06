@@ -36,6 +36,12 @@ const COVERAGE: &[(&str, Cover)] = &[
         Left("which dock the editor shows; every tool names the dock or page it is about"),
     ),
     ("rename_device", Tools(&["rename_dock"])),
+    ("set_device_model", Tools(&["set_dock_model"])),
+    (
+        "dismiss_model_notice",
+        Left("closes a notice of the window about the model of a dock"),
+    ),
+    ("try_dial", Tools(&["use_dial"])),
     (
         "forget_device",
         Left("drops a dock and its profiles for good, past undo: only the user does it"),

@@ -58,6 +58,9 @@ impl Assistant {
         let mut screen = Pixmap::new(model.panel.width, model.panel.height).expect("a screen");
         screen.fill(Color::BLACK);
         for control in &model.controls {
+            if model.image_size(control.index).is_none() {
+                continue;
+            }
             let png = match self.tools.engine.key_image(page, control.index).await {
                 Ok(png) => png,
                 Err(err) => return engine_error(err),

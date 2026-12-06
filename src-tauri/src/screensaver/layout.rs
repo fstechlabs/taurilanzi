@@ -8,6 +8,7 @@ use crate::driver::DeviceModel;
 /// Every key of the model that has a screen, with its place on the panel.
 pub fn keys(model: &DeviceModel) -> impl Iterator<Item = (u8, IntRect)> + '_ {
     model.controls.iter().filter_map(|control| {
+        model.image_size(control.index)?;
         let b = control.bounds;
         let rect = IntRect::from_xywh(b.x as i32, b.y as i32, b.width, b.height)?;
         Some((control.index, rect))
