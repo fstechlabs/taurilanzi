@@ -1453,7 +1453,13 @@
     "general": {
       "language": "Idioma",
       "languageHint": "El de la app y el de los textos que dibuja en las teclas.",
-      "system": "El del sistema"
+      "system": "El del sistema",
+      "navigation": "Optimizar la mesa para",
+      "navigationHint": "Trackpad: desplazar para mover, pellizcar para hacer zoom. Ratón: desplazar para hacer zoom, arrastrar para mover.",
+      "navigations": {
+        "trackpad": "Trackpad",
+        "mouse": "Ratón"
+      }
     },
     "title": "Ajustes",
     "saveFailed": "No se pudieron guardar los ajustes.",

@@ -4,6 +4,7 @@ import { commands } from '~/ipc/bindings'
 import type { ImageDraft } from '~/composables/useKeyEditor'
 import type { LanguageChoice, LockAction, Settings } from '~/types/engine'
 import { SCENES } from '~/lib/scenes'
+import { canvasNavigation } from '~/composables/useCanvasGestures'
 
 const { snapshot, screensaverUrl, assetUrl, upload } = useEngine()
 const { preferences, device, failed } = useSettings()
@@ -139,6 +140,18 @@ async function uploadImage(event: Event) {
                 <SelectContent>
                   <SelectItem v-for="option in LANGUAGES" :key="option.value" :value="option.value">
                     {{ option.label ?? t('settings.general.system') }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingRow>
+            <SettingRow :label="t('settings.general.navigation')" :hint="t('settings.general.navigationHint')">
+              <Select v-model="canvasNavigation">
+                <SelectTrigger class="w-44" :aria-label="t('settings.general.navigation')">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="option in ['trackpad', 'mouse']" :key="option" :value="option">
+                    {{ t(`settings.general.navigations.${option}`) }}
                   </SelectItem>
                 </SelectContent>
               </Select>

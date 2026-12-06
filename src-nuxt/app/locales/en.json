@@ -1453,7 +1453,13 @@
     "general": {
       "language": "Language",
       "languageHint": "For the app and the texts it draws on the keys.",
-      "system": "The system's"
+      "system": "The system's",
+      "navigation": "Optimize the canvas for",
+      "navigationHint": "Trackpad: scroll to pan, pinch to zoom. Mouse: scroll to zoom, drag to pan.",
+      "navigations": {
+        "trackpad": "Trackpad",
+        "mouse": "Mouse"
+      }
     },
     "title": "Settings",
     "saveFailed": "The settings could not be saved.",
