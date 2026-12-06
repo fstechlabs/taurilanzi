@@ -126,6 +126,13 @@ mod tests {
     }
 
     #[test]
+    fn faces_drawn_with_stay_mapped() {
+        let mut renderer = renderer();
+        renderer.render(&label("Hi"), (196, 196)).unwrap();
+        assert!(!renderer.mapped.is_empty());
+    }
+
+    #[test]
     fn bundled_font_draws_text() {
         let png = renderer().render(&label("Hi"), (196, 196)).unwrap();
         let (_, _, pixels) = decode(&png);
