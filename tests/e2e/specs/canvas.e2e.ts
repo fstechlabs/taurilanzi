@@ -249,4 +249,31 @@ describe('the canvas', () => {
     await button('Rehacer').click()
     await expect(node(OBS)).not.toBeExisting()
   })
+
+  it('duplicates a key next to it, or onto a page of its own when its page is full', async () => {
+    const full = await engine<string>('create_page', { name: 'E2E Llena', position: { x: 0, y: 600 } })
+    await button('Ver todo').click()
+    await settle()
+    await clickOn(keyButton('E2E Llena', 0), { button: 'right' })
+    await menuItem('Duplicar tecla').click()
+    await settle()
+    expect(Object.keys(pageById(await state(), full).keys)).toEqual(['0', '1'])
+
+    for (const index of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
+      await engine('copy_key', { from: { page: full, index: 0 }, to: { page: full, index } })
+    }
+    const before = (await state()).pages.length
+    await clickOn(keyButton('E2E Llena', 0), { button: 'right' })
+    await menuItem('Duplicar tecla').click()
+    await expect(nodes()).toBeElementsArrayOfSize(before + 1)
+    const snapshot = await state()
+    const copy = snapshot.pages.find(p => !existing.has(p.id) && p.id !== full)!
+    expect(copy.keys).toEqual({ 0: pageById(snapshot, full).keys[0] })
+    // The canvas brings the new page into view: centred on it.
+    await browser.waitUntil(() => browser.execute((name) => {
+      const page = document.querySelector(`.vue-flow__node:has([data-page="${name}"])`)!.getBoundingClientRect()
+      const pane = document.querySelector('.vue-flow')!.getBoundingClientRect()
+      return Math.abs(page.x + page.width / 2 - (pane.x + pane.width / 2)) < 20
+    }, copy.name))
+  })
 })
