@@ -5,6 +5,7 @@ import {
   KEY_COUNT,
   button,
   center,
+  chooseOption,
   clickAt,
   clickOn,
   dialog,
@@ -45,6 +46,30 @@ async function clickLine(line: WebdriverIO.Element) {
 
 async function settle() {
   await browser.pause(500)
+}
+
+/** Where the canvas is looking, as its transform shows it. */
+async function viewport() {
+  return await browser.execute(() => {
+    const pane = document.querySelector('.vue-flow__transformationpane')!
+    const m = new DOMMatrix(getComputedStyle(pane).transform)
+    return { x: m.e, y: m.f, zoom: m.a }
+  })
+}
+
+/** Fires a wheel event, or a Safari gesture event with `scale`, at the middle of the canvas. */
+async function gesture(type: 'wheel' | 'gesturestart' | 'gesturechange' | 'gestureend', init: WheelEventInit & { scale?: number } = {}) {
+  await browser.execute((type, init) => {
+    const pane = document.querySelector('.vue-flow__pane')!
+    const box = pane.getBoundingClientRect()
+    const at = { bubbles: true, cancelable: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }
+    const event = type === 'wheel' ? new WheelEvent(type, { ...at, ...init }) : new UIEvent(type, at)
+    if (type !== 'wheel') {
+      Object.defineProperties(event, { scale: { value: init.scale ?? 1 }, clientX: { value: at.clientX }, clientY: { value: at.clientY } })
+    }
+    pane.dispatchEvent(event)
+  }, type, init)
+  await browser.pause(100)
 }
 
 describe('the canvas', () => {
@@ -248,5 +273,34 @@ describe('the canvas', () => {
     expect(homePage(await state()).keys[free]?.kind).toBe('action')
     await button('Rehacer').click()
     await expect(node(OBS)).not.toBeExisting()
+  })
+
+  it('pans with two fingers or the wheel and zooms with a pinch or Cmd + scroll', async () => {
+    const start = await viewport()
+    await gesture('wheel', { deltaX: 40, deltaY: 60 })
+    const panned = await viewport()
+    expect(panned.x).toBeCloseTo(start.x - 40, 0)
+    expect(panned.y).toBeCloseTo(start.y - 60, 0)
+    expect(panned.zoom).toBeCloseTo(start.zoom, 5)
+
+    await gesture('wheel', { deltaY: -10, metaKey: true })
+    const zoomed = await viewport()
+    expect(zoomed.zoom).toBeCloseTo(start.zoom * Math.exp(0.1), 3)
+
+    await gesture('gesturestart')
+    await gesture('gesturechange', { scale: 1.2 })
+    await gesture('gestureend')
+    expect((await viewport()).zoom).toBeCloseTo(zoomed.zoom * 1.2, 3)
+  })
+
+  it('zooms with the wheel when set up for a mouse', async () => {
+    await $('a[href="/settings"]').click()
+    await chooseOption('Optimizar la mesa para', 'Ratón')
+    await clickOn($('[data-profile][aria-current="true"]'))
+    await settle()
+    const start = await viewport()
+    await gesture('wheel', { deltaY: -60 })
+    await browser.waitUntil(async () => (await viewport()).zoom > start.zoom)
+    await browser.execute(() => localStorage.removeItem('canvas-navigation'))
   })
 })
