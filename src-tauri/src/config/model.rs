@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::actions::Action;
+use super::devices::{KnownDevice, first_dock};
 use super::integrations::Integration;
 use super::known_plugins::KnownPlugin;
 use super::linked_apps::AppRef;
@@ -11,17 +12,20 @@ use super::preferences::Preferences;
 use super::widgets::Widget;
 use crate::render::{Background, Color, Fit, Outline, VerticalPosition};
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {
     pub schema: u32,
     /// Increases on every save, so sync can tell which copy is newer.
     pub revision: u64,
-    pub device: DeviceSettings,
+    /// Every dock seen on a computer of the account, connected or not.
+    pub devices: Vec<KnownDevice>,
     #[serde(default)]
     pub preferences: Preferences,
-    pub active_profile: Uuid,
+    /// The profile each dock shows, by dock; on this computer only.
+    #[serde(default)]
+    pub active_profiles: BTreeMap<Uuid, Uuid>,
     pub profiles: Vec<Profile>,
     /// What each plugin shares between its keys, by plugin id: tokens and addresses included,
     /// so they travel with the configuration like the rest.
@@ -52,6 +56,9 @@ pub struct DeviceSettings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Profile {
     pub id: Uuid,
+    /// The known dock it belongs to. Profiles from before there were several are the first one's.
+    #[serde(default = "first_dock")]
+    pub device: Uuid,
     pub name: String,
     /// Where the dock starts, and where "Ir al inicio" leads. Schema 1 called it `active_page`.
     #[serde(alias = "active_page")]
@@ -123,6 +130,21 @@ pub struct Key {
     pub long_press: Vec<Action>,
     /// A key with two states shows and does this every other press. Not with gestures.
     pub second_state: Option<KeyState>,
+    /// What a dial does as it turns, once per step. Only dials have it; a dial runs `actions`
+    /// when pressed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turns: Option<Turns>,
+}
+
+/// The actions of a dial for each way it turns.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct Turns {
+    /// Counter-clockwise.
+    #[serde(default)]
+    pub left: Vec<Action>,
+    /// Clockwise.
+    #[serde(default)]
+    pub right: Vec<Action>,
 }
 
 /// The one type of a key, which decides what it shows; its other actions only run.
@@ -166,6 +188,8 @@ struct StoredKey {
     long_press: Vec<Action>,
     #[serde(default)]
     second_state: Option<KeyState>,
+    #[serde(default)]
+    turns: Option<Turns>,
 }
 
 fn known_kind<'de, D: serde::Deserializer<'de>>(
@@ -188,6 +212,7 @@ impl From<StoredKey> for Key {
             double_press: stored.double_press,
             long_press: stored.long_press,
             second_state: stored.second_state,
+            turns: stored.turns,
         }
     }
 }
@@ -200,6 +225,11 @@ impl Key {
             .chain(&self.double_press)
             .chain(&self.long_press)
             .chain(self.second_state.iter().flat_map(|state| &state.actions))
+            .chain(
+                self.turns
+                    .iter()
+                    .flat_map(|t| t.left.iter().chain(&t.right)),
+            )
     }
 
     pub fn appearances(&self) -> impl Iterator<Item = &Appearance> {
@@ -321,15 +351,6 @@ impl Profile {
 }
 
 impl Config {
-    pub fn active_profile(&self) -> Option<&Profile> {
-        self.profiles.iter().find(|p| p.id == self.active_profile)
-    }
-
-    pub fn active_profile_mut(&mut self) -> Option<&mut Profile> {
-        let id = self.active_profile;
-        self.profiles.iter_mut().find(|p| p.id == id)
-    }
-
     /// The profile a page belongs to: page ids are unique across profiles.
     pub fn page_owner(&self, page: Uuid) -> Option<&Profile> {
         self.profiles.iter().find(|p| p.page(page).is_some())
@@ -407,9 +428,11 @@ mod tests {
                 appearance: image("second.png"),
                 actions: vec![sound("second.wav")],
             }),
+            turns: None,
         };
         let profile = Profile {
             id: Uuid::nil(),
+            device: first_dock(),
             name: String::new(),
             home_page: Uuid::nil(),
             pages: vec![Page {
@@ -458,12 +481,14 @@ mod tests {
                     double_press: Vec::new(),
                     long_press: Vec::new(),
                     second_state: None,
+                    turns: None,
                 },
             )]),
             position: Position { x: 40.0, y: -20.0 },
         };
         let profile = Profile {
             id: Uuid::new_v4(),
+            device: first_dock(),
             name: "Default".into(),
             home_page: page.id,
             pages: vec![page],
@@ -472,12 +497,12 @@ mod tests {
         let config = Config {
             schema: SCHEMA_VERSION,
             revision: 3,
-            device: DeviceSettings {
+            devices: vec![super::super::devices::first_device(DeviceSettings {
                 brightness: 70,
                 sleep_minutes: 0,
-            },
+            })],
             preferences: Preferences::default(),
-            active_profile: profile.id,
+            active_profiles: BTreeMap::from([(first_dock(), profile.id)]),
             profiles: vec![profile],
             plugin_settings: Default::default(),
             integrations: Vec::new(),
@@ -487,7 +512,7 @@ mod tests {
         };
         let json = serde_json::to_string(&config).unwrap();
         assert_eq!(serde_json::from_str::<Config>(&json).unwrap(), config);
-        let profile = config.active_profile().unwrap();
+        let profile = config.active_profile_of(first_dock()).unwrap();
         assert_eq!(profile.page(profile.home_page).unwrap().name, "Main");
     }
 

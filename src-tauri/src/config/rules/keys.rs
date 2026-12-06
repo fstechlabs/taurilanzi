@@ -27,8 +27,11 @@ pub fn check_key(key: &Key, assets: &impl Assets) -> Result<(), Problem> {
     Ok(())
 }
 
-fn lists(key: &Key) -> [(&'static str, &[Action]); 4] {
+fn lists(key: &Key) -> [(&'static str, &[Action]); 6] {
+    let turns = key.turns.as_ref();
     [
+        ("turns.left", turns.map_or(&[][..], |t| &t.left)),
+        ("turns.right", turns.map_or(&[][..], |t| &t.right)),
         ("actions", &key.actions),
         ("double_press", &key.double_press),
         ("long_press", &key.long_press),

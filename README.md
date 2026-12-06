@@ -22,7 +22,7 @@ your menu bar or system tray. Or tell your AI assistant what you want and let it
 
 **[taurilanzi.com](https://taurilanzi.com)**
 
-Built with [Tauri](https://tauri.app) and Rust · Works with the Ulanzi D200 · macOS, Windows and Linux
+Built with [Tauri](https://tauri.app) and Rust · Works with the Ulanzi D200 and D200X · macOS, Windows and Linux
 
 <img src="docs/screenshots/editor.png" alt="Taurilanzi: pages linked on a canvas, with a key open in the editor" width="900">
 
@@ -44,6 +44,16 @@ transparency, and never needs an account or a connection to work.
 It is not affiliated with Ulanzi or Mirabox. It talks to the dock directly and runs the plugins
 published for Ulanzi Studio and the Stream Dock, so you can switch without losing what you already
 use.
+
+## Supported docks
+
+| Dock | What works | Tried on the real device |
+|---|---|---|
+| Ulanzi D200 | Every key, the wide key and the screensaver | Yes |
+| Ulanzi D200X | The same keys, plus its three dials and two page buttons | Not yet: [tell us how it goes](https://github.com/fstechlabs/taurilanzi/issues) |
+
+Several docks can be connected at once, each with its own profiles, and a profile moves or copies
+from one to another with a click.
 
 ## Features
 
