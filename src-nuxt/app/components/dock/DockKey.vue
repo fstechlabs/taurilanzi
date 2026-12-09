@@ -22,7 +22,8 @@ const { t } = useI18n()
 const keyDrag = useKeyDrag()
 const contextMenu = useContextMenu()
 const pages = usePages()
-const { focus, setUpKey, changeKeyType } = useWorkspace()
+const { focus, select, setUpKey, changeKeyType } = useWorkspace()
+const { show } = useToasts()
 const configured = computed(() => Boolean(props.stored))
 const slot = computed(() => ({ page: props.page, index: props.index }))
 const over = computed(() => keyDrag.isOver(slot.value))
@@ -45,11 +46,17 @@ function menu(event: MouseEvent) {
   ])
 }
 
-/** A copy that lands on a new page brings that page into view. */
+/** The copy is selected; one that lands on a new page brings that page into view. */
 async function duplicate() {
-  const to = await pages.duplicateKey(slot.value)
-  if (to.page !== props.page) {
-    focus(to.page)
+  try {
+    const to = await pages.duplicateKey(slot.value)
+    select(to.page, to.index)
+    if (to.page !== props.page) {
+      focus(to.page)
+    }
+  }
+  catch (err) {
+    show(t('dock.key.errors.duplicate'), err instanceof Error ? err.message : String(err))
   }
 }
 

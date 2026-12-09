@@ -1,6 +1,6 @@
 import { commands } from '~/ipc/bindings'
 import type { KeyRef } from '~/composables/useWorkspace'
-import { os } from '~/lib/os'
+import { t } from '~/lib/i18n'
 
 /** Pixels the pointer must travel before a press on a key becomes a drag. */
 const THRESHOLD = 5
@@ -17,13 +17,14 @@ interface Drag {
 }
 
 const drag = shallowRef<Drag | null>(null)
+/** A copy dropped on a configured key, waiting for the user to accept replacing it. */
+const replacing = shallowRef<{ from: KeyRef, to: KeyRef } | null>(null)
 let pending: { from: KeyRef, image: string | null, wide: boolean, x: number, y: number } | null = null
 /** A drag ends with a click on the key it started from; that click must not select it. */
 let swallowClick = false
 
-/** Option on a Mac, as Finder copies; Ctrl elsewhere, where Alt-dragging moves windows. */
-function copying(event: { altKey: boolean, ctrlKey: boolean }) {
-  return os === 'macos' ? event.altKey : event.ctrlKey
+function copying(event: { shiftKey: boolean }) {
+  return event.shiftKey
 }
 
 /** The modifier can be pressed or let go while the key is held still. */
@@ -53,8 +54,11 @@ function slotAt(x: number, y: number): KeyRef | null {
 }
 
 /** Moving keys by dragging them onto another place of any page on the canvas, or copying them
- * there with the modifier held. */
+ * there with Shift held. */
 export function useKeyDrag() {
+  const { snapshot } = useEngine()
+  const { show } = useToasts()
+  const { select } = useWorkspace()
 
   function press(event: PointerEvent, from: KeyRef, image: string | null, wide: boolean) {
     if (event.button !== 0 || !image) {
@@ -102,7 +106,36 @@ export function useKeyDrag() {
     }
     // A cancelled pointer says nothing of the keys; the last thing seen of them stands.
     const copy = event?.type === 'pointerup' ? copying(event) : done.copy
-    await call(copy ? commands.copyKey(done.from, to) : commands.moveKey(done.from, to))
+    if (copy && snapshot.value?.pages.find(p => p.id === to.page)?.keys[to.index]) {
+      replacing.value = { from: done.from, to }
+      return
+    }
+    await drop(copy, done.from, to)
+  }
+
+  /** The copy is what the user goes on with, so it is the key selected. */
+  async function drop(copy: boolean, from: KeyRef, to: KeyRef) {
+    try {
+      await call(copy ? commands.copyKey(from, to) : commands.moveKey(from, to))
+      if (copy) {
+        select(to.page, to.index)
+      }
+    }
+    catch (err) {
+      show(t(copy ? 'dock.key.errors.copy' : 'dock.key.errors.move'), err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function confirmReplace() {
+    const pending = replacing.value
+    replacing.value = null
+    if (pending) {
+      await drop(true, pending.from, pending.to)
+    }
+  }
+
+  function cancelReplace() {
+    replacing.value = null
   }
 
   /** True once for the click that follows a drag. */
@@ -126,5 +159,5 @@ export function useKeyDrag() {
     return Boolean(drag.value?.copy)
   }
 
-  return { drag, press, move, release, consumeClick, isOver, isDragging, isCopying }
+  return { drag, replacing, press, move, release, consumeClick, isOver, isDragging, isCopying, confirmReplace, cancelReplace }
 }

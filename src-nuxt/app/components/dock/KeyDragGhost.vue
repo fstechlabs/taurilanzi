@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Plus } from '@lucide/vue'
+import { Copy } from '@lucide/vue'
 
 const { drag } = useKeyDrag()
 </script>
@@ -21,7 +21,7 @@ const { drag } = useKeyDrag()
         v-if="drag.copy"
         class="absolute -right-2 -bottom-2 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow ring-2 ring-black"
       >
-        <Plus class="size-3.5" :stroke-width="3" />
+        <Copy class="size-3" :stroke-width="2.5" />
       </span>
     </div>
   </Teleport>

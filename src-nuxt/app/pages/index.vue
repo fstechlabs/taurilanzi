@@ -19,4 +19,5 @@ watch(() => snapshot.value?.home_page, (home) => {
   </main>
   <KeyInspector :target="selection" />
   <KeyDragGhost />
+  <ReplaceKeyDialog />
 </template>

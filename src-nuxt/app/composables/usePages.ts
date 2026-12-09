@@ -86,11 +86,6 @@ export function usePages() {
     await saveKey(pageId, index, key)
   }
 
-  /** Replaces whatever is at `to` with a copy of the key at `from`. */
-  async function copyKey(from: KeyRef, to: KeyRef) {
-    await call(commands.copyKey(from, to))
-  }
-
   /** Copies a key to the nearest free place of its page, or to a new page when its page is
    * full. Answers where the copy went. */
   async function duplicateKey(from: KeyRef) {
@@ -117,5 +112,5 @@ export function usePages() {
     await saveKey(pageId, index, { ...(structuredClone(toRaw(existing)) as Key), actions })
   }
 
-  return { page, create, update, duplicate, remove, setHome, show, link, copyKey, duplicateKey, removeKey, setWaypoints }
+  return { page, create, update, duplicate, remove, setHome, show, link, duplicateKey, removeKey, setWaypoints }
 }

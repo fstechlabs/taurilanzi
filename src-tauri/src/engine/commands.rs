@@ -45,6 +45,8 @@ pub enum CommandError {
     IdTaken(Uuid),
     #[error("there is no key at {0} to copy")]
     EmptyKey(u8),
+    #[error("page {0} belongs to another profile: keys only move or copy within their profile")]
+    OtherProfile(Uuid),
     #[error("no key has the plugin placement {0}")]
     UnknownPlacement(Uuid),
     #[error("change {at}: {error}")]

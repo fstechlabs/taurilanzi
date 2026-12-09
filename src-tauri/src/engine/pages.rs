@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use log::warn;
 use uuid::Uuid;
 
 use super::commands::{CommandError, KeySlot, PageChanges};
@@ -138,11 +139,9 @@ impl Engine {
         if from == to {
             return Ok(());
         }
+        self.check_same_profile(from.page, to.page)?;
         let active = self.config.active_profile;
         let profile = self.owner_mut(from.page)?;
-        if profile.page(to.page).is_none() {
-            return Err(CommandError::UnknownPage(to.page));
-        }
         let on_dock = profile.id == active;
         let Some(mut moving) = profile
             .page_mut(from.page)
@@ -179,11 +178,9 @@ impl Engine {
         if from == to {
             return Ok(());
         }
-        let profile = self.owner(from.page)?;
-        if profile.page(to.page).is_none() {
-            return Err(CommandError::UnknownPage(to.page));
-        }
-        let mut copy = profile
+        self.check_same_profile(from.page, to.page)?;
+        let mut copy = self
+            .owner(from.page)?
             .page(from.page)
             .and_then(|p| p.keys.get(&from.index))
             .cloned()
@@ -193,9 +190,9 @@ impl Engine {
         self.set_key(to.page, to.index, Some(copy))
     }
 
-    /// Copies a key to the free slot of its page nearest to it. On a full page the copy goes to
-    /// a new page at `new_page`: to its wide key if it came from one, to its first free slot
-    /// otherwise.
+    /// Copies a key to the free slot of its page nearest to it, of its own shape. When there is
+    /// none the copy goes to a new page at `new_page`, in the same place as the original, or next
+    /// to the back key the new page comes with if that is where it was.
     pub(super) fn duplicate_key(
         &mut self,
         from: KeySlot,
@@ -224,21 +221,33 @@ impl Engine {
             id: None,
         };
         let id = self.create_page(new, None, new_page)?;
-        // The page holds only the copy, without the back key new pages get.
-        self.owner_mut(id)?
-            .page_mut(id)
-            .ok_or(CommandError::UnknownPage(id))?
-            .keys
-            .clear();
-        let index = if from.index == WIDE_KEY { WIDE_KEY } else { 0 };
+        let index = if from.index == BACK_KEY {
+            BACK_KEY + 1
+        } else {
+            from.index
+        };
         let to = KeySlot { page: id, index };
         if let Err(err) = self.copy_key(from, to) {
             // The page was only there for the copy.
             self.config.profiles = before;
-            self.save()?;
+            if let Err(save) = self.save() {
+                warn!("could not remove the page made for a copy that failed: {save}");
+            }
             return Err(err);
         }
         Ok(to)
+    }
+
+    /// Keys move and copy only between pages of one profile.
+    fn check_same_profile(&self, from: Uuid, to: Uuid) -> Result<(), CommandError> {
+        let profile = self.owner(from)?;
+        if profile.page(to).is_some() {
+            return Ok(());
+        }
+        Err(match self.config.page_owner(to) {
+            Some(_) => CommandError::OtherProfile(to),
+            None => CommandError::UnknownPage(to),
+        })
     }
 
     pub(super) fn show_page(&mut self, id: Uuid) -> Result<(), CommandError> {
@@ -264,33 +273,21 @@ fn drop_link_to(key: &mut Key, page: Uuid) {
     );
 }
 
-fn slots() -> impl Iterator<Item = u8> {
-    (0..KEY_COUNT).chain([WIDE_KEY])
-}
-
-/// Where a slot sits on the dock, in half cells so the wide key's middle is a whole number.
-fn place(index: u8) -> (i32, i32) {
-    if index == WIDE_KEY {
-        (7, 4)
-    } else {
-        (
-            i32::from(index % COLUMNS) * 2,
-            i32::from(index / COLUMNS) * 2,
-        )
-    }
-}
-
-/// The free slot closest to `index`. Among equally close ones, those on its row win, then
-/// those after it, as one reads.
+/// The free slot closest to `index` of the same shape, so a copy never changes size: the wide
+/// key has no other. Among equally close ones, those on its row win, then those after it, as one
+/// reads.
 fn nearest_free(page: &Page, index: u8) -> Option<u8> {
+    let free = |i: &u8| !page.keys.contains_key(i);
+    if index == WIDE_KEY {
+        return Some(WIDE_KEY).filter(free);
+    }
+    let place = |i: u8| (i32::from(i % COLUMNS), i32::from(i / COLUMNS));
     let (x, y) = place(index);
-    slots()
-        .filter(|i| !page.keys.contains_key(i))
-        .min_by_key(|&i| {
-            let (ix, iy) = place(i);
-            let (dx, dy) = (ix - x, iy - y);
-            (dx * dx + dy * dy, dy.abs(), i < index, i)
-        })
+    (0..KEY_COUNT).filter(free).min_by_key(|&i| {
+        let (ix, iy) = place(i);
+        let (dx, dy) = (ix - x, iy - y);
+        (dx * dx + dy * dy, dy.abs(), i < index, i)
+    })
 }
 
 fn clean_name(name: &str) -> String {
@@ -363,14 +360,19 @@ mod tests {
         assert_eq!(nearest_free(&page_with([6]), 6), Some(7));
         assert_eq!(nearest_free(&page_with([6, 7]), 6), Some(5));
         assert_eq!(nearest_free(&page_with([5, 6, 7]), 6), Some(11));
-        assert_eq!(
-            nearest_free(&page_with(slots().filter(|&i| i != 12)), WIDE_KEY),
-            Some(12)
-        );
+    }
+
+    #[test]
+    fn a_duplicate_keeps_its_shape() {
+        assert_eq!(nearest_free(&page_with([WIDE_KEY]), WIDE_KEY), None);
+        assert_eq!(nearest_free(&page_with(0..KEY_COUNT), 11), None);
     }
 
     #[test]
     fn a_full_page_has_no_slot_for_a_duplicate() {
-        assert_eq!(nearest_free(&page_with(slots()), 6), None);
+        assert_eq!(
+            nearest_free(&page_with((0..KEY_COUNT).chain([WIDE_KEY])), 6),
+            None
+        );
     }
 }

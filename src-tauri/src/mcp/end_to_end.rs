@@ -330,6 +330,62 @@ fn secrets_in_keys_stay_hidden_and_keep_their_value() {
 }
 
 #[test]
+fn an_assistant_copies_a_key_with_its_secret_and_only_within_its_profile() {
+    let server = Server::start();
+    let overview = server.ok("get_overview", json!({}));
+    let home = overview["profiles"][0]["home_page"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    server.ok(
+        "set_key",
+        json!({ "page": home, "index": 4, "key": { "actions": [ { "type": "http", "request": {
+            "method": "GET",
+            "url": "https://example.com/hook",
+            "headers": [ { "name": "Authorization", "value": "Bearer real" } ],
+        } } ] } }),
+    );
+    server.ok(
+        "apply_changes",
+        json!({ "changes": [
+            { "op": "copy_key", "from_page": home, "from_index": 4, "to_page": home, "to_index": 5 },
+        ] }),
+    );
+
+    let read = server.ok("get_key", json!({ "page": home, "index": 5 }));
+    assert_eq!(
+        read["actions"][0]["request"]["headers"][0]["value"],
+        crate::mcp::redaction::HIDDEN
+    );
+    let config = tauri::async_runtime::block_on(server.engine.config()).unwrap();
+    let page: uuid::Uuid = home.parse().unwrap();
+    let copy = serde_json::to_value(&config.page_owner(page).unwrap().page(page).unwrap().keys[&5])
+        .unwrap();
+    assert_eq!(
+        copy["actions"][0]["request"]["headers"][0]["value"], "Bearer real",
+        "the copy keeps the secret the assistant never saw"
+    );
+
+    let created = server.ok(
+        "apply_changes",
+        json!({ "changes": [
+            { "op": "create_profile", "profile_name": "Juegos", "name": "$p", "home_name": "$games" },
+        ] }),
+    );
+    let games = created["created"]["$games"].as_str().unwrap();
+    let refused = server.tool(
+        "apply_changes",
+        json!({ "changes": [
+            { "op": "copy_key", "from_page": home, "from_index": 4, "to_page": games, "to_index": 4 },
+        ] }),
+    );
+    assert!(
+        refused.unwrap_err().contains("another profile"),
+        "a key is not copied to another profile"
+    );
+}
+
+#[test]
 fn moving_an_integration_forgets_its_secret_first() {
     let server = Server::start();
     let obs = |host: &str, id: Option<&str>| {

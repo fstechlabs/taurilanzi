@@ -1046,7 +1046,15 @@
       "label": "Key {n}",
       "empty": "Empty",
       "duplicate": "Duplicate key",
-      "remove": "Delete key"
+      "remove": "Delete key",
+      "replaceTitle": "Replace the key?",
+      "replaceBody": "The key you dropped it on will be deleted to put the copy in its place.",
+      "replace": "Replace",
+      "errors": {
+        "copy": "Could not copy the key",
+        "move": "Could not move the key",
+        "duplicate": "Could not duplicate the key"
+      }
     }
   },
   "editor": {
