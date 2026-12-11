@@ -9,11 +9,10 @@ import '@vue-flow/core/dist/theme-default.css'
 import '@vue-flow/controls/dist/style.css'
 import { events } from '~/ipc/bindings'
 import { REDO_SHORTCUT, UNDO_SHORTCUT } from '~/lib/actions/keys'
+import { nextPagePosition } from '~/lib/page-placement'
 import type { PageNodeData } from '~/types/canvas'
 
 const FLOW = 'mesa'
-const CARD = { width: 320, height: 240 }
-const GAP = 80
 /** How recent pages must be to count as the assistant's when it says it edited. */
 const ASSISTANT_PAGES_MS = 2000
 /** Time for new pages to be measured before fitting the view to them. */
@@ -23,7 +22,7 @@ const { snapshot, refresh } = useEngine()
 const { pages, current, focusRequest, selectedLink, clear } = useWorkspace()
 const actions = usePages()
 const colors = useLinkColors()
-const { fitView, screenToFlowCoordinate } = useVueFlow(FLOW)
+const { fitView, findNode, screenToFlowCoordinate } = useVueFlow(FLOW)
 const contextMenu = useContextMenu()
 const history = useHistory()
 const { t } = useI18n()
@@ -111,18 +110,16 @@ function moved(event: NodeDragEvent) {
 /** Fitting has to wait until the new page has been measured. */
 let fitAfterAdd = false
 
-/** New pages go to the right of the rightmost one, so they never cover another. */
 async function addPage() {
-  const list = pages.value
-  const right = list.reduce((max, p) => (p.position.x > max.position.x ? p : max), list[0]!)
-  const position = right
-    ? { x: right.position.x + CARD.width + GAP, y: right.position.y }
-    : { x: 0, y: 0 }
   fitAfterAdd = true
-  await attempt(() => actions.create(position).then(refresh), t('editor.canvas.errors.create'))
+  await attempt(() => actions.create(nextPagePosition(pages.value)).then(refresh), t('editor.canvas.errors.create'))
 }
 
 function initialized() {
+  if (focusPending) {
+    focusPage(focusPending)
+    focusPending = null
+  }
   if (fitAfterAdd) {
     fitAfterAdd = false
     fitView({ padding: 0.2, duration: 300 })
@@ -180,9 +177,14 @@ function focusPage(page: string) {
   fitView({ nodes: [page], padding: 0.3, maxZoom: 1.2, duration: 300 })
 }
 
+/** A page asked for before it has been measured, such as one just made, is shown once it is. */
+let focusPending: string | null = null
 watch(focusRequest, (request) => {
-  if (request) {
+  if (request && findNode(request.page)?.dimensions.width) {
     focusPage(request.page)
+  }
+  else if (request) {
+    focusPending = request.page
   }
 })
 

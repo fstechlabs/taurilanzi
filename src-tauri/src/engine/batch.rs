@@ -50,6 +50,7 @@ impl Engine {
         match change {
             Change::SetKey { page, index, key } => self.set_key(page, index, key),
             Change::MoveKey { from, to } => self.move_key(from, to),
+            Change::CopyKey { from, to } => self.copy_key(from, to),
             Change::CreatePage {
                 profile,
                 id,
@@ -105,6 +106,9 @@ mod tests {
     use crate::engine::runtime::Links;
     use crate::render::{Background, Color, Renderer};
     use crate::secrets::Secrets;
+
+    use crate::driver::d200::{KEY_COUNT, WIDE_KEY};
+    use crate::engine::history::Target;
 
     struct Setup {
         engine: Engine,
@@ -325,5 +329,222 @@ mod tests {
         };
         assert!(!setup.engine.apply(vec![same]).unwrap());
         assert!(!setup.engine.history.can_undo());
+    }
+
+    fn slot(page: Uuid, index: u8) -> KeySlot {
+        KeySlot { page, index }
+    }
+
+    fn plugin_key(id: Uuid) -> Key {
+        key(vec![Action::Plugin {
+            action: "com.example.test.plugin.action".into(),
+            id,
+            settings: serde_json::json!({ "volume": 40 }),
+            resources: serde_json::Value::Null,
+        }])
+    }
+
+    fn page_of(setup: &Setup, id: Uuid) -> &Page {
+        setup
+            .engine
+            .config
+            .page_owner(id)
+            .unwrap()
+            .page(id)
+            .unwrap()
+    }
+
+    #[test]
+    fn a_copied_plugin_key_is_a_placement_of_its_own_with_the_same_settings() {
+        let work = profile("Trabajo");
+        let home = work.home_page;
+        let mut setup = engine(vec![work]);
+        let original = Uuid::new_v4();
+        setup
+            .engine
+            .apply(vec![Change::SetKey {
+                page: home,
+                index: 1,
+                key: Some(plugin_key(original)),
+            }])
+            .unwrap();
+        setup
+            .engine
+            .apply(vec![Change::CopyKey {
+                from: slot(home, 1),
+                to: slot(home, 2),
+            }])
+            .unwrap();
+
+        let keys = &page_of(&setup, home).keys;
+        let Action::Plugin { id, settings, .. } = &keys[&2].actions[0] else {
+            panic!("the copy is a plugin key");
+        };
+        assert_ne!(*id, original);
+        assert_eq!(settings["volume"], 40);
+        assert!(matches!(&keys[&1].actions[0], Action::Plugin { id, .. } if *id == original));
+
+        setup.engine.undo().unwrap();
+        assert!(
+            !page_of(&setup, home).keys.contains_key(&2),
+            "one undo takes it back"
+        );
+    }
+
+    #[test]
+    fn a_copy_drops_its_line_to_the_page_it_lands_on() {
+        let work = profile("Trabajo");
+        let (id, home) = (work.id, work.home_page);
+        let mut setup = engine(vec![work]);
+        let scenes = Uuid::new_v4();
+        setup
+            .engine
+            .apply(vec![
+                Change::CreatePage {
+                    profile: id,
+                    id: scenes,
+                    name: None,
+                    position: Position::default(),
+                },
+                Change::SetKey {
+                    page: home,
+                    index: 1,
+                    key: Some(key(vec![Action::OpenPage {
+                        page: scenes,
+                        waypoints: Vec::new(),
+                    }])),
+                },
+                Change::CopyKey {
+                    from: slot(home, 1),
+                    to: slot(scenes, 2),
+                },
+            ])
+            .unwrap();
+        assert!(page_of(&setup, scenes).keys[&2].actions.is_empty());
+        assert_eq!(page_of(&setup, home).keys[&1].actions.len(), 1);
+    }
+
+    #[test]
+    fn keys_move_and_copy_only_within_their_profile() {
+        let (work, games) = (profile("Trabajo"), profile("Juegos"));
+        let (home, other) = (work.home_page, games.home_page);
+        let mut setup = engine(vec![work, games]);
+        setup
+            .engine
+            .apply(vec![Change::SetKey {
+                page: home,
+                index: 1,
+                key: Some(key(vec![Action::Home])),
+            }])
+            .unwrap();
+        for change in [
+            Change::CopyKey {
+                from: slot(home, 1),
+                to: slot(other, 1),
+            },
+            Change::MoveKey {
+                from: slot(home, 1),
+                to: slot(other, 1),
+            },
+        ] {
+            let err = setup.engine.apply(vec![change]).unwrap_err();
+            assert!(
+                matches!(&err, CommandError::Change { error, .. } if matches!(**error, CommandError::OtherProfile(page) if page == other)),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_duplicate_goes_next_to_the_original() {
+        let work = profile("Trabajo");
+        let home = work.home_page;
+        let mut setup = engine(vec![work]);
+        setup
+            .engine
+            .apply(vec![Change::SetKey {
+                page: home,
+                index: 6,
+                key: Some(key(vec![Action::Home])),
+            }])
+            .unwrap();
+        let to = setup
+            .engine
+            .edit(Target::Other, |e| {
+                e.duplicate_key(slot(home, 6), Position::default())
+            })
+            .unwrap();
+        assert_eq!(to, slot(home, 7));
+    }
+
+    #[test]
+    fn a_duplicate_from_a_full_page_goes_to_a_new_page_with_its_way_back() {
+        let work = profile("Trabajo");
+        let home = work.home_page;
+        let mut setup = engine(vec![work]);
+        let full = (0..KEY_COUNT)
+            .chain([WIDE_KEY])
+            .map(|index| Change::SetKey {
+                page: home,
+                index,
+                key: Some(key(vec![Action::Home])),
+            })
+            .collect();
+        setup.engine.apply(full).unwrap();
+
+        for (from, expected) in [(6, 6), (0, 1), (WIDE_KEY, WIDE_KEY)] {
+            let to = setup
+                .engine
+                .edit(Target::Other, |e| {
+                    e.duplicate_key(slot(home, from), Position::default())
+                })
+                .unwrap();
+            assert_ne!(to.page, home);
+            assert_eq!(to.index, expected);
+            let page = page_of(&setup, to.page);
+            assert!(
+                matches!(page.keys[&0].actions[..], [Action::Back]),
+                "the new page keeps its back key"
+            );
+            assert_eq!(page.keys.len(), 2);
+        }
+
+        let pages = setup.engine.config.profiles[0].pages.len();
+        setup.engine.undo().unwrap();
+        assert_eq!(
+            setup.engine.config.profiles[0].pages.len(),
+            pages - 1,
+            "one undo takes the page and its copy back"
+        );
+    }
+
+    #[test]
+    fn a_duplicate_that_cannot_be_made_leaves_no_page_behind() {
+        let work = profile("Trabajo");
+        let home = work.home_page;
+        let mut setup = engine(vec![work]);
+        let full = (0..KEY_COUNT)
+            .chain([WIDE_KEY])
+            .map(|index| Change::SetKey {
+                page: home,
+                index,
+                key: Some(key(vec![Action::Home])),
+            })
+            .collect();
+        setup.engine.apply(full).unwrap();
+        // A key the rules refuse, as an older version could have saved it.
+        setup.engine.config.profiles[0].pages[0]
+            .keys
+            .insert(3, key(vec![Action::Home, Action::Back]));
+        let before = setup.engine.config.profiles.clone();
+
+        let err = setup
+            .engine
+            .edit(Target::Other, |e| {
+                e.duplicate_key(slot(home, 3), Position::default())
+            })
+            .unwrap_err();
+        assert!(!matches!(err, CommandError::EmptyKey(_)), "{err}");
+        assert_eq!(setup.engine.config.profiles, before);
     }
 }

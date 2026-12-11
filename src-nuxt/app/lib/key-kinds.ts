@@ -1,6 +1,7 @@
 import type { KeyDraft, StateDraft } from '~/composables/useKeyEditor'
 import type { CatalogEntry, NewActionContext } from '~/lib/actions/catalog'
 import { BASIC, allEntries, entryFor } from '~/lib/actions/catalog'
+import { t } from './i18n'
 import { isDefaultKeyText } from '~/lib/new-key'
 import { newWidget } from '~/lib/widgets'
 import type { Action, KeyKind } from '~/types/engine'
@@ -43,8 +44,12 @@ export function typeEntry(draft: KeyDraft): CatalogEntry | undefined {
   }
 }
 
+export function typeName(draft: KeyDraft): string {
+  return typeEntry(draft)?.name ?? (draft.main?.type === 'plugin' ? t('actions.list.unknownPlugin') : t('editor.type.unknown'))
+}
+
 /** Whether the type has something to set up in its dialog. */
-export function hasTypeSettings(draft: KeyDraft): boolean {
+export function hasTypeSettings(draft: Pick<KeyDraft, 'kind'>): boolean {
   return draft.kind === 'action' || draft.kind === 'widget' || draft.kind === 'carousel'
 }
 

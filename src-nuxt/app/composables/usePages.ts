@@ -1,8 +1,10 @@
 import type { DeepReadonly } from 'vue'
 import { commands } from '~/ipc/bindings'
 import type { Action, Key, Page, Position } from '~/types/engine'
+import type { KeyRef } from '~/composables/useWorkspace'
 import type { NewKeyStyle } from '~/lib/new-key'
 import { newKeyAppearance } from '~/lib/new-key'
+import { nextPagePosition } from '~/lib/page-placement'
 import { t } from '~/lib/i18n'
 import { kindOf } from '~/composables/useKeyEditor'
 
@@ -25,7 +27,7 @@ export function withLink(actions: Action[], target: string, afterFirst = false):
 
 /** Page and line edits from the canvas, saved straight away. */
 export function usePages() {
-  const { snapshot } = useEngine()
+  const { snapshot, refresh } = useEngine()
 
   function page(id: string): DeepReadonly<Page> | undefined {
     return snapshot.value?.pages.find(p => p.id === id)
@@ -84,6 +86,16 @@ export function usePages() {
     await saveKey(pageId, index, key)
   }
 
+  /** Copies a key to the nearest free place of its page, or to a new page when its page is
+   * full. Answers where the copy went. */
+  async function duplicateKey(from: KeyRef) {
+    const to = await call(commands.duplicateKey(from, nextPagePosition(snapshot.value?.pages ?? [])))
+    if (to.page !== from.page) {
+      await refresh()
+    }
+    return to
+  }
+
   /** Deleting a key takes its line with it, and the other way round. */
   async function removeKey(pageId: string, index: number) {
     await call(commands.clearKey(pageId, index))
@@ -100,5 +112,5 @@ export function usePages() {
     await saveKey(pageId, index, { ...(structuredClone(toRaw(existing)) as Key), actions })
   }
 
-  return { page, create, update, duplicate, remove, setHome, show, link, removeKey, setWaypoints }
+  return { page, create, update, duplicate, remove, setHome, show, link, duplicateKey, removeKey, setWaypoints }
 }

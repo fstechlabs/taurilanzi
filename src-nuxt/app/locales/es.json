@@ -1057,7 +1057,16 @@
     "key": {
       "label": "Tecla {n}",
       "empty": "Vacía",
-      "remove": "Eliminar tecla"
+      "duplicate": "Duplicar tecla",
+      "remove": "Eliminar tecla",
+      "replaceTitle": "¿Sustituir la tecla?",
+      "replaceBody": "La tecla sobre la que la sueltas se eliminará para poner la copia en su lugar.",
+      "replace": "Sustituir",
+      "errors": {
+        "copy": "No se pudo copiar la tecla",
+        "move": "No se pudo mover la tecla",
+        "duplicate": "No se pudo duplicar la tecla"
+      }
     }
   },
   "editor": {
