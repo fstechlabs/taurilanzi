@@ -4,6 +4,7 @@ import { useLocalStorage } from '@vueuse/core'
 import type { KeyRef } from '~/composables/useWorkspace'
 import { appearanceFrom } from '~/composables/useKeyEditor'
 import type { CatalogEntry } from '~/lib/actions/catalog'
+import { needsAnotherProfile } from '~/lib/actions/catalog'
 import { KEY_DRAFT, KEY_TARGET } from '~/lib/actions/key-draft'
 import { applyType, hasTypeSettings } from '~/lib/key-kinds'
 import type { Gesture } from '~/types/engine'
@@ -88,7 +89,7 @@ function unavailableType(entry: CatalogEntry) {
   if (entry.id === 'open_page' && !otherPages.value.length) {
     return t('actions.list.unavailable.noOtherPage')
   }
-  if (entry.id === 'switch_profile' && profiles.value.length < 2) {
+  if (needsAnotherProfile(entry) && profiles.value.length < 2) {
     return t('actions.list.unavailable.oneProfile')
   }
   return null

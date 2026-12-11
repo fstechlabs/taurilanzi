@@ -98,32 +98,72 @@ impl Engine {
             Action::Home => self.navigate(|nav, profile| nav.home(profile)),
             Action::PreviousPage => self.step_page(-1),
             Action::NextPage => self.step_page(1),
-            Action::SwitchProfile { profile } => {
-                if let Err(err) = self.set_profile(profile) {
-                    warn!("could not switch profile: {err}");
-                }
+            Action::SwitchProfile { profile } => self.switch_profile(profile),
+            Action::PreviousProfile { skip_app_profiles } => {
+                self.step_profile(-1, skip_app_profiles);
             }
+            Action::NextProfile { skip_app_profiles } => self.step_profile(1, skip_app_profiles),
             _ => {}
+        }
+    }
+
+    fn switch_profile(&mut self, profile: Uuid) {
+        if let Err(err) = self.set_profile(profile) {
+            warn!("could not switch profile: {err}");
         }
     }
 
     /// In the order of the profile's pages, wrapping around, so one key can cycle through all.
     fn step_page(&mut self, by: isize) {
         self.navigate(|nav, profile| {
-            let count = profile.pages.len() as isize;
-            if count < 2 {
-                return false;
-            }
             let current = nav.current(profile);
-            let at = profile
-                .pages
-                .iter()
-                .position(|page| page.id == current)
-                .unwrap_or(0) as isize;
-            let next = profile.pages[(at + by).rem_euclid(count) as usize].id;
-            nav.open(profile, next)
+            let at = profile.pages.iter().position(|page| page.id == current);
+            match neighbor(&profile.pages, at, by, |_| true) {
+                Some(next) => {
+                    let next = next.id;
+                    nav.open(profile, next)
+                }
+                None => false,
+            }
         });
     }
+
+    /// In the order of the profile list, wrapping around. Profiles linked to apps are included
+    /// unless the key skips them: the list, the menu bar and a key that switches to one all
+    /// choose them by hand too.
+    fn step_profile(&mut self, by: isize, skip_app_profiles: bool) {
+        let profiles = &self.config.profiles;
+        let at = profiles
+            .iter()
+            .position(|p| p.id == self.config.active_profile);
+        let next = neighbor(profiles, at, by, |p| {
+            !skip_app_profiles || p.apps.is_empty()
+        });
+        if let Some(next) = next.map(|p| p.id) {
+            self.switch_profile(next);
+        }
+    }
+}
+
+/// The first item `eligible` accepts after the one at `current`, a place at a time in the
+/// direction of `by` and going around the ends; from the first or the last one when there is no
+/// current. Never the current one itself.
+fn neighbor<T>(
+    items: &[T],
+    current: Option<usize>,
+    by: isize,
+    eligible: impl Fn(&T) -> bool,
+) -> Option<&T> {
+    let count = items.len() as isize;
+    let step = by.signum();
+    let (start, steps) = match current {
+        Some(at) => (at as isize, count - 1),
+        None if step > 0 => (-1, count),
+        None => (count, count),
+    };
+    (1..=steps)
+        .map(|n| &items[(start + n * step).rem_euclid(count) as usize])
+        .find(|item| eligible(item))
 }
 
 /// Each list of a key follows the rules of a list; the line on the canvas is only for a simple
@@ -355,6 +395,30 @@ mod tests {
             }]),
             Err(CommandError::UnknownProfile(_))
         ));
+    }
+
+    #[test]
+    fn stepping_goes_around_the_ends() {
+        let items = [0, 1, 2];
+        let any = |_: &i32| true;
+        assert_eq!(neighbor(&items, Some(0), 1, any), Some(&1));
+        assert_eq!(neighbor(&items, Some(2), 1, any), Some(&0));
+        assert_eq!(neighbor(&items, Some(0), -1, any), Some(&2));
+        assert_eq!(neighbor(&items, Some(1), -1, any), Some(&0));
+        assert_eq!(neighbor(&items, None, 1, any), Some(&0));
+        assert_eq!(neighbor(&items, None, -1, any), Some(&2));
+        assert_eq!(neighbor(&items[..1], Some(0), 1, any), None);
+        assert_eq!(neighbor(&[] as &[i32], None, -1, any), None);
+    }
+
+    #[test]
+    fn stepping_passes_over_what_it_skips() {
+        let items = [0, 1, 2, 3];
+        let odd = |n: &i32| n % 2 == 1;
+        assert_eq!(neighbor(&items, Some(1), 1, odd), Some(&3));
+        assert_eq!(neighbor(&items, Some(3), 1, odd), Some(&1));
+        assert_eq!(neighbor(&items, Some(0), -1, odd), Some(&3));
+        assert_eq!(neighbor(&items[..2], Some(1), 1, odd), None, "never itself");
     }
 
     #[test]

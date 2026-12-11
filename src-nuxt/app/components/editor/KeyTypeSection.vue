@@ -3,7 +3,7 @@ import { ChevronsUpDown, CircleHelp, Settings2 } from '@lucide/vue'
 import type { KeyDraft } from '~/composables/useKeyEditor'
 import { actionsError, widgetsOf } from '~/composables/useKeyEditor'
 import type { CatalogEntry } from '~/lib/actions/catalog'
-import { entryFor } from '~/lib/actions/catalog'
+import { entryFor, needsAnotherProfile } from '~/lib/actions/catalog'
 import { applyType, hasTypeSettings, typeEntry, typeName } from '~/lib/key-kinds'
 import { widgetLabel } from '~/lib/widgets'
 import type { Action } from '~/types/engine'
@@ -73,7 +73,7 @@ function unavailable(candidate: CatalogEntry) {
   if (candidate.id === 'open_page' && !otherPages.value.length) {
     return t('actions.list.unavailable.noOtherPage')
   }
-  if (candidate.id === 'switch_profile' && profiles.value.length < 2) {
+  if (needsAnotherProfile(candidate) && profiles.value.length < 2) {
     return t('actions.list.unavailable.oneProfile')
   }
   return null

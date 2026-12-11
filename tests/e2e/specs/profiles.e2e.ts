@@ -4,10 +4,13 @@ import {
   center,
   clickOn,
   dialog,
+  done,
   dragPoints,
   engine,
   menuItem,
+  newKey,
   node,
+  saved,
   shot,
   state,
 } from '../helpers'
@@ -60,6 +63,43 @@ describe('the profiles', () => {
     expect(Object.keys(snapshot.pages[0]!.keys)).toEqual([])
     await expect(row('Trabajo')).toHaveAttribute('aria-current', 'true')
     await expect(node('Inicio')).toBeDisplayed()
+  })
+
+  it('steps to the previous and next profile from a key, going around the list', async () => {
+    const work = await profileNamed('Trabajo')
+    const first = await profileNamed('Predeterminado')
+    const games = await engine<string>('create_profile', { name: 'Juegos' })
+    await engine('set_profile', { profile: work.id })
+    await until(async () => (await state()).active_profile === work.id, 'the profile did not change back')
+    const page = (await state()).home_page
+    const press = async (expected: string, timeoutMsg: string) => {
+      await engine('press_key', { page, index: 0, gesture: 'press' })
+      await until(async () => (await state()).active_profile === expected, timeoutMsg)
+      await row('Trabajo').click()
+      await until(async () => (await state()).active_profile === work.id, 'the profile did not change back')
+    }
+    const step = async (type: 'previous_profile' | 'next_profile', skip: boolean) => {
+      const key = (await state()).pages[0]!.keys[0]!
+      await engine('set_key', { page, index: 0, key: { ...key, actions: [{ type, skip_app_profiles: skip }] } })
+    }
+
+    await newKey('Inicio', 0, 'previous_profile')
+    await expect($('[aria-label="Saltar los perfiles de apps"]')).toHaveAttribute('aria-checked', 'false')
+    await done()
+    await saved()
+    expect((await state()).pages[0]!.keys[0]!.actions).toEqual([{ type: 'previous_profile', skip_app_profiles: false }])
+    await press(first.id, 'the previous profile was not chosen')
+
+    await step('next_profile', false)
+    await press(games, 'the next profile was not chosen')
+
+    await engine('link_app', { profile: games, app: { id: 'com.example.game', name: 'Juego' } })
+    await press(games, 'a profile of an app was skipped without asking')
+    await step('next_profile', true)
+    await press(first.id, 'the profile of an app was not skipped')
+
+    await engine('clear_key', { page, index: 0 })
+    await engine('delete_profile', { profile: games, everywhere: true })
   })
 
   it('renames and duplicates a profile', async () => {

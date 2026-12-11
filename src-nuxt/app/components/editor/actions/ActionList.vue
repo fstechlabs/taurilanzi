@@ -2,7 +2,7 @@
 import { ChevronRight, CircleHelp, GripVertical, Plus, Puzzle, Trash2 } from '@lucide/vue'
 import { actionsError } from '~/composables/useKeyEditor'
 import type { CatalogEntry } from '~/lib/actions/catalog'
-import { entryFor } from '~/lib/actions/catalog'
+import { entryFor, needsAnotherProfile } from '~/lib/actions/catalog'
 import type { Action, Gesture } from '~/types/engine'
 
 const actions = defineModel<Action[]>({ required: true })
@@ -48,7 +48,7 @@ function unavailable(entry: CatalogEntry) {
   if (entry.id === 'open_page' && !otherPages.value.length) {
     return t('actions.list.unavailable.noOtherPage')
   }
-  if (entry.id === 'switch_profile' && profiles.value.length < 2) {
+  if (needsAnotherProfile(entry) && profiles.value.length < 2) {
     return t('actions.list.unavailable.oneProfile')
   }
   return null

@@ -163,6 +163,16 @@
           "description": "Pasa el dock a otro perfil, donde se quedó",
           "keywords": "perfil, preset, configuración"
         },
+        "previousProfile": {
+          "name": "Perfil anterior",
+          "description": "El anterior en el orden de la lista de perfiles; antes del primero, el último",
+          "keywords": "perfil, preset, configuración, prev, ciclo"
+        },
+        "nextProfile": {
+          "name": "Perfil siguiente",
+          "description": "El siguiente en el orden de la lista de perfiles; tras el último, el primero",
+          "keywords": "perfil, preset, configuración, next, ciclo"
+        },
         "pageIndicator": {
           "name": "Indicador de página",
           "description": "La tecla muestra en qué página está el dock",
@@ -440,7 +450,7 @@
         "navigatesOnce": "Esta tecla ya mueve el dock: solo puede hacerlo una vez",
         "linesOnlyPress": "Solo la pulsación normal lleva a una página de la mesa",
         "noOtherPage": "Crea otra página en la mesa para poder ir a ella",
-        "oneProfile": "Solo hay un perfil"
+        "oneProfile": "Solo hay un perfil: crea otro para poder cambiar de perfil"
       }
     },
     "picker": {
@@ -481,6 +491,9 @@
       "pressEnter": "Pulsar Intro al terminar",
       "paste": "Pegar en vez de teclear",
       "pasteHint": "(más rápido, cualquier carácter)",
+      "skipAppProfiles": "Saltar los perfiles de apps",
+      "skipAppProfilesHint": "(los que se abren solos con su app)",
+      "nowhereToStep": "Todos los demás perfiles van con una app: así, la tecla no hará nada",
       "mediaKey": "Tecla multimedia",
       "targetPage": "Página de destino",
       "choosePage": "Elige una página",
@@ -1022,6 +1035,10 @@
       "hotkey": "Pulsa el atajo {keys}",
       "openPage": "Va a la página {name}",
       "switchProfile": "Cambia al perfil {name}",
+      "previousProfile": "Cambia al perfil anterior de la lista",
+      "previousProfileSkipping": "Cambia al perfil anterior de la lista, sin los de apps",
+      "nextProfile": "Cambia al perfil siguiente de la lista",
+      "nextProfileSkipping": "Cambia al perfil siguiente de la lista, sin los de apps",
       "delay": "Espera {seconds} s",
       "random": "Hace su única acción | Hace una de {n} acciones al azar",
       "playSound": "Reproduce {name}",
