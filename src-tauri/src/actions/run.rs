@@ -93,8 +93,8 @@ pub fn run(action: &Action, context: &Context) -> Result<(), ActionError> {
         | Action::PreviousPage
         | Action::NextPage
         | Action::SwitchProfile { .. }
-        | Action::PreviousProfile
-        | Action::NextProfile => Ok(()),
+        | Action::PreviousProfile { .. }
+        | Action::NextProfile { .. } => Ok(()),
     }
 }
 

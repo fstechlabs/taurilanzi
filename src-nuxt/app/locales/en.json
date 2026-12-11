@@ -450,7 +450,7 @@
         "navigatesOnce": "This key already moves the dock: it can only do it once",
         "linesOnlyPress": "Only the normal press leads to a page on the canvas",
         "noOtherPage": "Create another page on the canvas to go to it",
-        "oneProfile": "There is only one profile"
+        "oneProfile": "There is only one profile: create another to switch profiles"
       }
     },
     "picker": {
@@ -491,6 +491,9 @@
       "pressEnter": "Press Return when done",
       "paste": "Paste instead of typing",
       "pasteHint": "(faster, any character)",
+      "skipAppProfiles": "Skip app profiles",
+      "skipAppProfilesHint": "(those that open by themselves with their app)",
+      "nowhereToStep": "Every other profile goes with an app: like this, the key will do nothing",
       "mediaKey": "Media key",
       "targetPage": "Destination page",
       "choosePage": "Choose a page",
@@ -1033,7 +1036,9 @@
       "openPage": "Goes to the page {name}",
       "switchProfile": "Switches to the profile {name}",
       "previousProfile": "Switches to the previous profile in the list",
+      "previousProfileSkipping": "Switches to the previous profile in the list, leaving out those of apps",
       "nextProfile": "Switches to the next profile in the list",
+      "nextProfileSkipping": "Switches to the next profile in the list, leaving out those of apps",
       "delay": "Waits {seconds} s",
       "random": "Runs its only action | Runs one of {n} actions at random",
       "playSound": "Plays {name}",

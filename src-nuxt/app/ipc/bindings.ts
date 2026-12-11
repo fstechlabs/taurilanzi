@@ -199,7 +199,9 @@ waypoints?: Position[] } |
 /**  The page before or after the current one, in the order of the profile's pages. */
 { type: "previous_page" } | { type: "next_page" } | { type: "switch_profile"; profile: string } | 
 /**  The profile before or after the one on the dock, in the order of the profile list. */
-{ type: "previous_profile" } | { type: "next_profile" } | 
+{ type: "previous_profile"; 
+/**  Steps over the profiles linked to apps, which come by themselves with their app. */
+skip_app_profiles?: boolean } | { type: "next_profile"; skip_app_profiles?: boolean } | 
 /**  Waits before the next action of the list. */
 { type: "delay"; ms: number } | 
 /**  Runs one of the actions, picked at random on each press. */

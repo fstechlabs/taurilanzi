@@ -112,9 +112,9 @@ export function useActionSummary() {
         return profile ? t('actions.summary.switchProfile', { name: profile.name }) : t('editor.validation.switchProfile')
       }
       case 'previous_profile':
-        return t('actions.summary.previousProfile')
+        return t(action.skip_app_profiles ? 'actions.summary.previousProfileSkipping' : 'actions.summary.previousProfile')
       case 'next_profile':
-        return t('actions.summary.nextProfile')
+        return t(action.skip_app_profiles ? 'actions.summary.nextProfileSkipping' : 'actions.summary.nextProfile')
       case 'delay':
         return t('actions.summary.delay', { seconds: (action.ms / 1000).toLocaleString(locale.value, { maximumFractionDigits: 1 }) })
       case 'random':

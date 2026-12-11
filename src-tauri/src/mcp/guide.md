@@ -129,7 +129,7 @@ key. Prefer an icon with a short label over a sentence.
 | `open_page` | `page`: a page of the same profile, not the key's own page |
 | `back`, `home`, `previous_page`, `next_page` | none |
 | `switch_profile` | `profile` |
-| `previous_profile`, `next_profile` | none: the profile before or after the active one, in the order of `get_overview`, going around the ends |
+| `previous_profile`, `next_profile` | `skip_app_profiles` (optional, false by default: whether to step over the profiles linked to apps): the profile before or after the active one, in the order of `get_overview`, going around the ends |
 | `delay` | `ms`: up to 60000 |
 | `random` | `actions`: one is picked on each press |
 | `play_sound` | `sound`, `name`, `volume` 0-100, `mode`: `overlap`, `restart`, `toggle` or `loop`, `device`: null or a name from `list_audio_outputs` |

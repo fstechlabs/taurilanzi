@@ -578,6 +578,28 @@ mod tests {
     }
 
     #[test]
+    fn keys_step_through_profiles_skipping_those_of_apps_if_asked() {
+        let (manual, mut linked, other) = (profile("A"), profile("B"), profile("C"));
+        linked.apps.push(app("com.figma.Desktop"));
+        let [a, b, c] = [manual.id, linked.id, other.id];
+        let mut setup = engine(vec![manual, linked, other]);
+        let engine = &mut setup.engine;
+        let next = |skip_app_profiles| Action::NextProfile { skip_app_profiles };
+        let previous = |skip_app_profiles| Action::PreviousProfile { skip_app_profiles };
+
+        engine.navigate_to(next(false));
+        assert_eq!(engine.config.active_profile, b);
+        engine.navigate_to(next(true));
+        assert_eq!(engine.config.active_profile, c);
+        engine.navigate_to(next(true));
+        assert_eq!(engine.config.active_profile, a, "around the end");
+        engine.navigate_to(previous(true));
+        assert_eq!(engine.config.active_profile, c);
+        engine.navigate_to(previous(false));
+        assert_eq!(engine.config.active_profile, b);
+    }
+
+    #[test]
     fn an_app_belongs_to_one_profile() {
         let (first, second) = (profile("A"), profile("B"));
         let (a, b) = (first.id, second.id);
