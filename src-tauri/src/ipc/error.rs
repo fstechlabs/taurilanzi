@@ -40,12 +40,13 @@ fn kind_of(err: &CommandError) -> ErrorKind {
         CommandError::InvalidKey(_)
         | CommandError::UnknownProfile(_)
         | CommandError::UnknownPage(_)
-        | CommandError::UnknownPlacement(_) => ErrorKind::NotFound,
+        | CommandError::UnknownPlacement(_)
+        | CommandError::EmptyKey(_) => ErrorKind::NotFound,
         CommandError::NoActiveProfile | CommandError::DeleteHome => ErrorKind::Conflict,
         CommandError::LastProfile
         | CommandError::AppAlreadyLinked { .. }
         | CommandError::IdTaken(_) => ErrorKind::Conflict,
-        CommandError::UnknownApp => ErrorKind::Invalid,
+        CommandError::UnknownApp | CommandError::OtherProfile(_) => ErrorKind::Invalid,
         CommandError::InvalidActions(_) | CommandError::Invalid(_) => ErrorKind::Invalid,
         CommandError::EngineStopped => ErrorKind::Unavailable,
         CommandError::Save(_) | CommandError::Render(_) => ErrorKind::Failed,

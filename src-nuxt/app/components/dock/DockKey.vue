@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Replace, Settings2, Trash2 } from '@lucide/vue'
+import { Copy, Replace, Settings2, Trash2 } from '@lucide/vue'
 import type { DeepReadonly } from 'vue'
 import { draftFromKey } from '~/composables/useKeyEditor'
 import { hasTypeSettings, typeName } from '~/lib/key-kinds'
@@ -22,11 +22,13 @@ const { t } = useI18n()
 const keyDrag = useKeyDrag()
 const contextMenu = useContextMenu()
 const pages = usePages()
-const { setUpKey, changeKeyType } = useWorkspace()
+const { focus, select, setUpKey, changeKeyType } = useWorkspace()
+const { show } = useToasts()
 const configured = computed(() => Boolean(props.stored))
 const slot = computed(() => ({ page: props.page, index: props.index }))
 const over = computed(() => keyDrag.isOver(slot.value))
 const lifted = computed(() => keyDrag.isDragging(slot.value))
+const copying = computed(() => lifted.value && keyDrag.isCopying())
 
 function menu(event: MouseEvent) {
   if (!props.stored) {
@@ -39,8 +41,23 @@ function menu(event: MouseEvent) {
       ? [{ label: t('editor.type.configureLabel', { name: typeName(draft) }), icon: Settings2, run: () => setUpKey(props.page, props.index) }]
       : []),
     { label: t('editor.type.change'), icon: Replace, run: () => changeKeyType(props.page, props.index) },
+    { label: t('dock.key.duplicate'), icon: Copy, run: duplicate },
     { label: t('dock.key.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
   ])
+}
+
+/** The copy is selected; one that lands on a new page brings that page into view. */
+async function duplicate() {
+  try {
+    const to = await pages.duplicateKey(slot.value)
+    select(to.page, to.index)
+    if (to.page !== props.page) {
+      focus(to.page)
+    }
+  }
+  catch (err) {
+    show(t('dock.key.errors.duplicate'), err instanceof Error ? err.message : String(err))
+  }
 }
 
 function click() {
@@ -67,8 +84,8 @@ function click() {
         props.compact ? 'ring-offset-1' : 'ring-offset-2',
         over ? 'ring-2 ring-sky-400' : props.selected ? 'ring-2 ring-white' : 'hover:ring-2 hover:ring-neutral-600',
         props.pressed ? 'scale-95 brightness-125' : '',
-        lifted ? 'opacity-30' : '',
-        configured ? 'cursor-grab' : '',
+        lifted && !copying ? 'opacity-30' : '',
+        copying ? 'cursor-copy' : configured ? 'cursor-grab' : '',
       ]"
       @pointerdown="keyDrag.press($event, slot, configured ? props.imageUrl : null, Boolean(props.wide))"
       @pointermove="keyDrag.move"

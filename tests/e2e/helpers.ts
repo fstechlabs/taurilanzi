@@ -98,14 +98,15 @@ interface Point { x: number, y: number }
  * to pointer events. With `capture`, moves and the release go to the pressed element, as they
  * do after `setPointerCapture`. `on` presses that element instead of the one under `from`: in
  * WKWebView `elementFromPoint` never returns the SVG lines of the canvas, though the mouse hits them.
+ * With `shift`, every event says Shift is held.
  */
-export async function dragPoints(from: Point, to: Point, steps = 12, capture = false, on?: Element) {
-  await browser.execute(async (from: Point, to: Point, steps: number, capture: boolean, on: Element | null) => {
+export async function dragPoints(from: Point, to: Point, steps = 12, capture = false, on?: Element, shift = false) {
+  await browser.execute(async (from: Point, to: Point, steps: number, capture: boolean, on: Element | null, shift: boolean) => {
     // Not requestAnimationFrame: WebKit stops it while the window is covered by another one.
     const frame = () => new Promise(resolve => setTimeout(resolve, 16))
     const at = (p: Point) => document.elementFromPoint(p.x, p.y) ?? document.body
     const fire = (target: Element, type: string, p: Point, buttons: number) => {
-      const init = { bubbles: true, cancelable: true, composed: true, view: window, clientX: p.x, clientY: p.y, button: 0, buttons }
+      const init = { bubbles: true, cancelable: true, composed: true, view: window, clientX: p.x, clientY: p.y, button: 0, buttons, shiftKey: shift }
       target.dispatchEvent(new PointerEvent(`pointer${type}`, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true }))
       target.dispatchEvent(new MouseEvent(`mouse${type}`, init))
     }
@@ -120,7 +121,7 @@ export async function dragPoints(from: Point, to: Point, steps = 12, capture = f
     }
     fire(capture ? pressed : at(last), 'up', last, 0)
     await frame()
-  }, from, to, steps, capture, on ? await on as unknown as Element : null)
+  }, from, to, steps, capture, on ? await on as unknown as Element : null, shift)
 }
 
 export async function drag(source: Element, target: Element, capture = false) {
