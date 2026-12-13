@@ -24,6 +24,7 @@ export function useWorkspace() {
   function select(page: string, index: number) {
     selection.value = { page, index }
     selectedLink.value = null
+    arrowColumn = null
   }
 
   /** Picking a line also selects its key, whose actions the inspector shows. */

@@ -165,12 +165,20 @@ async function remove(id: string) {
 }
 
 /** Arrows, Delete and Backspace belong to the canvas only while nothing else could want them. */
+/** Whether the last click was on the canvas: WebKit leaves the focus on the body after
+ * clicking a button, so a key pressed then says nothing of where the user is. */
+let pointerOnCanvas = false
+
+function pointerdown(event: PointerEvent) {
+  pointerOnCanvas = event.target instanceof Node && Boolean(canvas.value?.contains(event.target))
+}
+
 function forCanvas(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) {
     return false
   }
   const target = event.target
-  if (!(target instanceof Element) || (target !== document.body && !canvas.value?.contains(target))) {
+  if (!(target instanceof Element) || !(target === document.body ? pointerOnCanvas : canvas.value?.contains(target))) {
     return false
   }
   if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .nokey')) {
@@ -192,7 +200,6 @@ async function removeSelectedKey() {
   await actions.removeKey(target.page, target.index)
 }
 
-// Captured, so Vue Flow does not also nudge the selected page with the arrows meant for its keys.
 function keydown(event: KeyboardEvent) {
   if (!selection.value || !forCanvas(event)) {
     return
@@ -200,7 +207,6 @@ function keydown(event: KeyboardEvent) {
   const direction = ARROW_DIRECTIONS[event.key]
   if (direction) {
     event.preventDefault()
-    event.stopPropagation()
     moveSelection(direction)
   }
   else if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -209,8 +215,14 @@ function keydown(event: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', keydown, true))
-onBeforeUnmount(() => window.removeEventListener('keydown', keydown, true))
+onMounted(() => {
+  window.addEventListener('keydown', keydown)
+  window.addEventListener('pointerdown', pointerdown, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', keydown)
+  window.removeEventListener('pointerdown', pointerdown, true)
+})
 
 function focusPage(page: string) {
   fitView({ nodes: [page], padding: 0.3, maxZoom: 1.2, duration: 300 })
@@ -238,6 +250,7 @@ watch(focusRequest, (request) => {
       :min-zoom="0.2"
       :max-zoom="1.5"
       :delete-key-code="null"
+      disable-keyboard-a11y
       :connection-radius="30"
       :is-valid-connection="c => c.source !== c.target"
       :default-viewport="{ zoom: 0.8 }"
