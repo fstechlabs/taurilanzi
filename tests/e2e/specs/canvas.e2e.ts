@@ -172,6 +172,43 @@ describe('the canvas', () => {
     expect(homePage(await state()).keys[free]).toBeUndefined()
   })
 
+  it('moves between keys with the arrows and deletes the selected key with Delete', async () => {
+    await button('Ver todo').click()
+    await settle()
+    const where = async () => node(homeName).getLocation()
+    const before = await where()
+    await keyButton(homeName, 0).click()
+    await expect(text(`Tecla 1 · ${homeName}`)).toBeDisplayed()
+    await browser.keys(Key.ArrowRight)
+    await expect(text(`Tecla 2 · ${homeName}`)).toBeDisplayed()
+    await browser.keys(Key.ArrowDown)
+    await expect(text(`Tecla 7 · ${homeName}`)).toBeDisplayed()
+    await browser.action('key').down(Key.Shift).down(Key.ArrowRight).up(Key.ArrowRight).up(Key.Shift).perform()
+    await settle()
+    expect(await where()).toEqual(before)
+
+    await drag(handle(homeName, free), node(OBS))
+    await expect(line()).toBeExisting()
+    await keyButton(homeName, free).click()
+    await clickOn(text('Vista previa real · 196 × 196'))
+    // A real click there would also take the focus off the key; the made-up one does not.
+    await browser.execute(() => (document.activeElement as HTMLElement | null)?.blur())
+    await browser.keys(Key.Backspace)
+    await settle()
+    expect(homePage(await state()).keys[free]).toBeDefined()
+
+    // Edits of one key a moment apart merge into one undo step; these are separate.
+    await browser.pause(1100)
+    await keyButton(homeName, free).click()
+    await browser.keys(Key.Delete)
+    await expect(line()).not.toBeExisting()
+    expect(homePage(await state()).keys[free]).toBeUndefined()
+    await button('Deshacer').click()
+    await expect(line()).toBeExisting()
+    await engine('clear_key', { page: home, index: free })
+    await expect(line()).not.toBeExisting()
+  })
+
   it('moves keys within a page and swaps them across pages', async () => {
     await drag(keyButton(OBS, 0), keyButton(OBS, 6), true)
     await settle()
