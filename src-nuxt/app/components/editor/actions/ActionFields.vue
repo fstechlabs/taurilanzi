@@ -37,6 +37,8 @@ const needsPermission = computed(() => Boolean(entryFor(action.value)?.accessibi
 const url = computed(() => (action.value.type === 'open_url' ? action.value.url : ''))
 const typedUrl = ref(false)
 const profiles = computed(() => (snapshot.value?.profiles ?? []).filter(p => p.id !== snapshot.value?.active_profile))
+/** Stepping over profiles of apps, a key can be left with none to go to. */
+const nowhereToStep = computed(() => profiles.value.every(p => p.apps.length > 0))
 
 /** Edits one field of the action, whatever its type, keeping the rest. */
 function patch(changes: Record<string, unknown>) {
@@ -116,6 +118,16 @@ const delaySeconds = computed({
         <span>{{ t('actions.details.paste') }} <span class="text-muted-foreground">{{ t('actions.details.pasteHint') }}</span></span>
         <Switch :model-value="Boolean(action.paste)" :aria-label="t('actions.details.paste')" @update:model-value="patch({ paste: $event })" />
       </label>
+    </template>
+
+    <template v-else-if="action.type === 'previous_profile' || action.type === 'next_profile'">
+      <label class="flex items-center justify-between gap-2 text-xs">
+        <span>{{ t('actions.details.skipAppProfiles') }} <span class="text-muted-foreground">{{ t('actions.details.skipAppProfilesHint') }}</span></span>
+        <Switch :model-value="Boolean(action.skip_app_profiles)" :aria-label="t('actions.details.skipAppProfiles')" @update:model-value="patch({ skip_app_profiles: $event })" />
+      </label>
+      <p v-if="action.skip_app_profiles && nowhereToStep" class="text-xs text-amber-300" data-nowhere-to-step>
+        {{ t('actions.details.nowhereToStep') }}
+      </p>
     </template>
 
     <HotkeyField v-else-if="action.type === 'hotkey'" :model-value="action.keys" @update:model-value="patch({ keys: $event })" />

@@ -16,6 +16,8 @@ import {
   ChartNoAxesGantt,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Circle,
   CircleStop,
   CircleX,
@@ -266,6 +268,11 @@ export const BASIC: CatalogEntry = localized({
   setup: 'basic',
 })
 
+/** Actions that take the dock to another profile, of no use while there is only one. */
+export function needsAnotherProfile(entry: CatalogEntry): boolean {
+  return entry.id === 'switch_profile' || entry.id === 'previous_profile' || entry.id === 'next_profile'
+}
+
 export const CATALOG: CatalogEntry[] = [
   BASIC,
   localized({
@@ -368,6 +375,20 @@ export const CATALOG: CatalogEntry[] = [
     icon: UserRound,
     navigates: true,
     create: ({ profiles }) => ({ type: 'switch_profile', profile: profiles[0] ?? '' }),
+  }),
+  localized({
+    id: 'previous_profile',
+    section: 'pages',
+    icon: ChevronsLeft,
+    navigates: true,
+    create: () => ({ type: 'previous_profile', skip_app_profiles: false }),
+  }),
+  localized({
+    id: 'next_profile',
+    section: 'pages',
+    icon: ChevronsRight,
+    navigates: true,
+    create: () => ({ type: 'next_profile', skip_app_profiles: false }),
   }),
   localized({
     id: 'page_indicator',

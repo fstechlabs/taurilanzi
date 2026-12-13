@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Search, X } from '@lucide/vue'
+import { Ban, Search, X } from '@lucide/vue'
 import type { CatalogEntry, SectionId } from '~/lib/actions/catalog'
 import { allSections, matchesQuery } from '~/lib/actions/catalog'
 import { os } from '~/lib/os'
@@ -39,6 +39,11 @@ const sections = computed(() => allSections().filter(s => props.pool.some(e => e
 
 function reason(entry: CatalogEntry) {
   return entry.soon ?? props.unavailable?.(entry) ?? null
+}
+
+/** Why it is off, shown apart from what the entry does; "soon" says it with its badge. */
+function shownReason(entry: CatalogEntry) {
+  return !entry.soon || entry.plugin ? reason(entry) : null
 }
 
 function pick(entry: CatalogEntry) {
@@ -140,7 +145,7 @@ function clearFilters() {
               role="listitem"
               class="flex items-start gap-3 rounded-lg border p-3 text-left transition-colors"
               :class="[
-                reason(entry) ? 'cursor-not-allowed opacity-50' : 'hover:border-sky-500/60 hover:bg-sky-500/5',
+                reason(entry) ? 'cursor-not-allowed' : 'hover:border-sky-500/60 hover:bg-sky-500/5',
                 entry.setup === 'basic' ? 'border-sky-500/40 bg-sky-500/5' : '',
               ]"
               :aria-disabled="Boolean(reason(entry))"
@@ -149,18 +154,22 @@ function clearFilters() {
               :title="reason(entry) ?? entry.description"
               @click="pick(entry)"
             >
-              <img v-if="entry.image" :src="entry.image" alt="" class="size-8 shrink-0 rounded-md bg-neutral-800 object-cover">
-              <div v-else class="flex size-8 shrink-0 items-center justify-center rounded-md bg-sky-500/15 text-sky-400">
+              <img v-if="entry.image" :src="entry.image" alt="" class="size-8 shrink-0 rounded-md bg-neutral-800 object-cover" :class="reason(entry) ? 'opacity-50' : ''">
+              <div v-else class="flex size-8 shrink-0 items-center justify-center rounded-md bg-sky-500/15 text-sky-400" :class="reason(entry) ? 'opacity-50' : ''">
                 <component :is="entry.icon" class="size-4" />
               </div>
               <div class="min-w-0 flex-1">
-                <p class="text-sm font-medium">
+                <p class="text-sm font-medium" :class="reason(entry) ? 'opacity-50' : ''">
                   {{ entry.name }}
                 </p>
-                <p class="text-xs text-muted-foreground">
-                  {{ reason(entry) && (!entry.soon || entry.plugin) ? reason(entry) : entry.description }}
+                <p class="text-xs text-muted-foreground" :class="reason(entry) ? 'opacity-50' : ''">
+                  {{ entry.description }}
                 </p>
-                <div v-if="entry.soon || entry.accessibility || entry.navigates || entry.plugin" class="mt-1.5 flex flex-wrap gap-1">
+                <p v-if="shownReason(entry)" class="mt-1 flex items-start gap-1 text-xs text-amber-300" data-unavailable-reason>
+                  <Ban class="mt-0.5 size-3 shrink-0" />
+                  {{ shownReason(entry) }}
+                </p>
+                <div v-if="entry.soon || entry.accessibility || entry.navigates || entry.plugin" class="mt-1.5 flex flex-wrap gap-1" :class="reason(entry) ? 'opacity-50' : ''">
                   <Badge v-if="entry.soon" variant="secondary">
                     {{ t(entry.plugin ? 'actions.picker.unavailable' : 'actions.picker.soon') }}
                   </Badge>
