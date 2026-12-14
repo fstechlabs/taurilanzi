@@ -67,7 +67,7 @@ function unsupported(index: number) {
           :aspect="keyAspect(model, control.index)"
           :style="placement(model, control)"
           :image-url="keyImageUrl(props.page, control.index)"
-          :configured="configured(control.index)"
+          :stored="page?.keys[control.index]"
           :unsupported="unsupported(control.index)"
           :pressed="onDock && pressed.has(control.index)"
           :selected="props.selected === control.index"

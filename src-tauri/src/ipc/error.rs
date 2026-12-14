@@ -62,6 +62,8 @@ fn explain(err: &CommandError) -> String {
         CommandError::UnknownApp => tr!("errors.unknownApp").into(),
         CommandError::IdTaken(_) => tr!("errors.idTaken").into(),
         CommandError::UnknownPlacement(_) => tr!("errors.unknownPlacement").into(),
+        CommandError::EmptyKey(_) => tr!("errors.emptyKey").into(),
+        CommandError::OtherProfile(_) => tr!("errors.otherProfile").into(),
         CommandError::Change { at, error } => {
             trf!("errors.change", at = at + 1, reason = explain(error))
         }
@@ -74,7 +76,8 @@ fn kind_of(err: &CommandError) -> ErrorKind {
         | CommandError::UnknownProfile(_)
         | CommandError::UnknownPage(_)
         | CommandError::UnknownDevice(_)
-        | CommandError::UnknownPlacement(_) => ErrorKind::NotFound,
+        | CommandError::UnknownPlacement(_)
+        | CommandError::EmptyKey(_) => ErrorKind::NotFound,
         CommandError::NoActiveProfile | CommandError::DeleteHome => ErrorKind::Conflict,
         CommandError::LastProfile
         | CommandError::OnlyProfile
@@ -84,7 +87,7 @@ fn kind_of(err: &CommandError) -> ErrorKind {
         | CommandError::OtherControl
         | CommandError::AppAlreadyLinked { .. }
         | CommandError::IdTaken(_) => ErrorKind::Conflict,
-        CommandError::UnknownApp => ErrorKind::Invalid,
+        CommandError::UnknownApp | CommandError::OtherProfile(_) => ErrorKind::Invalid,
         CommandError::InvalidActions(_) | CommandError::Invalid(_) => ErrorKind::Invalid,
         CommandError::EngineStopped => ErrorKind::Unavailable,
         CommandError::Save(_) | CommandError::Render(_) => ErrorKind::Failed,

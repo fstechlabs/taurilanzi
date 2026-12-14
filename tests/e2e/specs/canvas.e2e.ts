@@ -172,6 +172,43 @@ describe('the canvas', () => {
     expect(homePage(await state()).keys[free]).toBeUndefined()
   })
 
+  it('moves between keys with the arrows and deletes the selected key with Delete', async () => {
+    await button('Ver todo').click()
+    await settle()
+    const where = async () => node(homeName).getLocation()
+    const before = await where()
+    await keyButton(homeName, 0).click()
+    await expect(text(`Tecla 1 · ${homeName}`)).toBeDisplayed()
+    await browser.keys(Key.ArrowRight)
+    await expect(text(`Tecla 2 · ${homeName}`)).toBeDisplayed()
+    await browser.keys(Key.ArrowDown)
+    await expect(text(`Tecla 7 · ${homeName}`)).toBeDisplayed()
+    await browser.action('key').down(Key.Shift).down(Key.ArrowRight).up(Key.ArrowRight).up(Key.Shift).perform()
+    await settle()
+    expect(await where()).toEqual(before)
+
+    await drag(handle(homeName, free), node(OBS))
+    await expect(line()).toBeExisting()
+    await keyButton(homeName, free).click()
+    await clickOn(text('Vista previa real · 196 × 196'))
+    // A real click there would also take the focus off the key; the made-up one does not.
+    await browser.execute(() => (document.activeElement as HTMLElement | null)?.blur())
+    await browser.keys(Key.Backspace)
+    await settle()
+    expect(homePage(await state()).keys[free]).toBeDefined()
+
+    // Edits of one key a moment apart merge into one undo step; these are separate.
+    await browser.pause(1100)
+    await keyButton(homeName, free).click()
+    await browser.keys(Key.Delete)
+    await expect(line()).not.toBeExisting()
+    expect(homePage(await state()).keys[free]).toBeUndefined()
+    await button('Deshacer').click()
+    await expect(line()).toBeExisting()
+    await engine('clear_key', { page: home, index: free })
+    await expect(line()).not.toBeExisting()
+  })
+
   it('moves keys within a page and swaps them across pages', async () => {
     await drag(keyButton(OBS, 0), keyButton(OBS, 6), true)
     await settle()
@@ -248,5 +285,67 @@ describe('the canvas', () => {
     expect(homePage(await state()).keys[free]?.kind).toBe('action')
     await button('Rehacer').click()
     await expect(node(OBS)).not.toBeExisting()
+  })
+
+  it('duplicates a key next to it, or onto a page of its own when its page is full', async () => {
+    const full = await engine<string>('create_page', { name: 'E2E Llena', position: { x: 0, y: 600 } })
+    await button('Ver todo').click()
+    await settle()
+    await clickOn(keyButton('E2E Llena', 0), { button: 'right' })
+    await menuItem('Duplicar tecla').click()
+    await settle()
+    expect(Object.keys(pageById(await state(), full).keys)).toEqual(['0', '1'])
+
+    for (const index of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
+      await engine('copy_key', { from: { page: full, index: 0 }, to: { page: full, index } })
+    }
+    const before = (await state()).pages.length
+    await clickOn(keyButton('E2E Llena', 0), { button: 'right' })
+    await menuItem('Duplicar tecla').click()
+    await expect(nodes()).toBeElementsArrayOfSize(before + 1)
+    const snapshot = await state()
+    const copy = snapshot.pages.find(p => !existing.has(p.id) && p.id !== full)!
+    expect(Object.keys(copy.keys)).toEqual(['0', '1'])
+    expect(copy.keys[0]?.actions).toEqual([{ type: 'back' }])
+    expect(copy.keys[1]).toEqual(pageById(snapshot, full).keys[0])
+    await expect($(`//*[contains(normalize-space(), "Tecla 2 · ${copy.name}")]`)).toBeDisplayed()
+    // The canvas brings the new page into view: centred on it.
+    await browser.waitUntil(() => browser.execute((name) => {
+      const page = document.querySelector(`.vue-flow__node:has([data-page="${name}"])`)!.getBoundingClientRect()
+      const pane = document.querySelector('.vue-flow')!.getBoundingClientRect()
+      return Math.abs(page.x + page.width / 2 - (pane.x + pane.width / 2)) < 20
+    }, copy.name))
+  })
+
+  it('copies a key by dragging it with Shift, asking before it replaces another', async () => {
+    const page = await engine<string>('create_page', { name: 'E2E Copias', position: { x: 0, y: 1200 } })
+    await engine('set_key', { page, index: 4, key: homePage(await state()).keys[0] })
+    await button('Ver todo').click()
+    await settle()
+    const copyDrag = async (from: number, to: number) => {
+      await browser.action('key').down(Key.Shift).perform(true)
+      await dragPoints(await center(keyButton('E2E Copias', from)), await center(keyButton('E2E Copias', to)), 12, true, undefined, true)
+      await browser.action('key').up(Key.Shift).perform()
+    }
+    const keys = async () => pageById(await state(), page).keys
+
+    await copyDrag(0, 3)
+    await expect($('//*[contains(normalize-space(), "Tecla 4 · E2E Copias")]')).toBeDisplayed()
+    let now = await keys()
+    expect(now[3]).toEqual(now[0])
+
+    const other = now[4]
+    await copyDrag(0, 4)
+    await expect($('[data-replace-key]')).toBeDisplayed()
+    await shot('canvas-6-replace')
+    await button('Cancelar').click()
+    await $('[data-replace-key]').waitForExist({ reverse: true })
+    expect((await keys())[4]).toEqual(other)
+
+    await copyDrag(0, 4)
+    await button('Sustituir').click()
+    await browser.waitUntil(async () => (await keys())[4]?.actions[0]?.type === 'back', { timeoutMsg: 'the key was not replaced' })
+    now = await keys()
+    expect(now[4]).toEqual(now[0])
   })
 })

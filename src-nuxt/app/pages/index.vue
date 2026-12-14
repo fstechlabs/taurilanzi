@@ -22,4 +22,5 @@ watch(() => snapshot.value?.home_page, (home) => {
   <DialInspector v-if="selection && isDial(model, selection.index)" :target="selection" />
   <KeyInspector v-else :target="selection" />
   <KeyDragGhost />
+  <ReplaceKeyDialog />
 </template>

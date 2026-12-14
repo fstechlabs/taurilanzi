@@ -385,6 +385,8 @@
     "missingAppearance": "The key's look is missing or not valid.",
     "preview": "The preview could not be drawn.",
     "starting": "The app is still starting.",
-    "notFound": "Not found."
+    "notFound": "Not found.",
+    "emptyKey": "There is no key there to copy.",
+    "otherProfile": "Keys only move or copy between pages of the same profile."
   }
 }

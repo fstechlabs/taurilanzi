@@ -385,6 +385,8 @@
     "missingAppearance": "Falta el aspecto de la tecla o no es válido.",
     "preview": "No se ha podido dibujar la vista previa.",
     "starting": "La app todavía está arrancando.",
-    "notFound": "No se ha encontrado."
+    "notFound": "No se ha encontrado.",
+    "emptyKey": "No hay ninguna tecla en ese sitio para copiar.",
+    "otherProfile": "Las teclas solo se mueven o se copian entre páginas del mismo perfil."
   }
 }

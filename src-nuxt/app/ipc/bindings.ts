@@ -12,6 +12,13 @@ export const commands = {
 	/**  Removes the key, and with it the line that leaves from it. */
 	clearKey: (page: string, index: number) => typedError<null, IpcError>(__TAURI_INVOKE("clear_key", { page, index })),
 	moveKey: (from: KeySlot, to: KeySlot) => typedError<null, IpcError>(__TAURI_INVOKE("move_key", { from, to })),
+	/**  Replaces whatever is at `to` with a copy of the key at `from`. */
+	copyKey: (from: KeySlot, to: KeySlot) => typedError<null, IpcError>(__TAURI_INVOKE("copy_key", { from, to })),
+	/**
+	 *  Copies the key to the nearest free place of its page, or to a new page at `new_page` when the
+	 *  page is full, and answers where the copy went.
+	 */
+	duplicateKey: (from: KeySlot, newPage: Position) => typedError<KeySlot, IpcError>(__TAURI_INVOKE("duplicate_key", { from, newPage })),
 	createPage: (name: string | null, position: Position) => typedError<string, IpcError>(__TAURI_INVOKE("create_page", { name, position })),
 	updatePage: (page: string, changes: PageChanges) => typedError<null, IpcError>(__TAURI_INVOKE("update_page", { page, changes })),
 	duplicatePage: (page: string) => typedError<string, IpcError>(__TAURI_INVOKE("duplicate_page", { page })),
@@ -211,6 +218,10 @@ waypoints?: Position[] } |
 { type: "back" } | { type: "home" } | 
 /**  The page before or after the current one, in the order of the profile's pages. */
 { type: "previous_page" } | { type: "next_page" } | { type: "switch_profile"; profile: string } | 
+/**  The profile before or after the one on the dock, in the order of the profile list. */
+{ type: "previous_profile"; 
+/**  Steps over the profiles linked to apps, which come by themselves with their app. */
+skip_app_profiles?: boolean } | { type: "next_profile"; skip_app_profiles?: boolean } | 
 /**  Waits before the next action of the list. */
 { type: "delay"; ms: number } | 
 /**  Runs one of the actions, picked at random on each press. */

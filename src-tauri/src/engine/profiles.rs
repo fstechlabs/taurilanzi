@@ -647,6 +647,37 @@ mod tests {
     }
 
     #[test]
+    fn keys_step_through_profiles_skipping_those_of_apps_if_asked() {
+        let (manual, mut linked, other) = (profile("A"), profile("B"), profile("C"));
+        linked.apps.push(app("com.figma.Desktop"));
+        let [a, b, c] = [manual.id, linked.id, other.id];
+        let mut setup = engine(vec![manual, linked, other]);
+        let engine = &mut setup.engine;
+        let next = |skip_app_profiles| Action::NextProfile { skip_app_profiles };
+        let previous = |skip_app_profiles| Action::PreviousProfile { skip_app_profiles };
+        // A key of any page of the dock moves the dock: the first profile's home page is one.
+        let from = engine.config.profiles[0].home_page;
+        let active = |engine: &Engine| {
+            engine
+                .config
+                .active_profile_of(crate::config::FIRST_DOCK)
+                .unwrap()
+                .id
+        };
+
+        engine.navigate_to(from, next(false));
+        assert_eq!(active(engine), b);
+        engine.navigate_to(from, next(true));
+        assert_eq!(active(engine), c);
+        engine.navigate_to(from, next(true));
+        assert_eq!(active(engine), a, "around the end");
+        engine.navigate_to(from, previous(true));
+        assert_eq!(active(engine), c);
+        engine.navigate_to(from, previous(false));
+        assert_eq!(active(engine), b);
+    }
+
+    #[test]
     fn an_app_belongs_to_one_profile() {
         let (first, second) = (profile("A"), profile("B"));
         let (a, b) = (first.id, second.id);
