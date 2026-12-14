@@ -6,9 +6,9 @@ use log::warn;
 use uuid::Uuid;
 
 use super::commands::{CommandError, KeySlot, PageChanges};
-use super::runtime::{Engine, check_index};
+use super::runtime::Engine;
 use crate::config::{Action, Key, Page, Position, back_key};
-use crate::driver::d200::{COLUMNS, KEY_COUNT, WIDE_KEY};
+use crate::driver::DeviceModel;
 
 /// Where a new page's back key goes.
 const BACK_KEY: u8 = 0;
@@ -34,7 +34,7 @@ impl Engine {
                 .iter_mut()
                 .find(|p| p.id == id)
                 .ok_or(CommandError::UnknownProfile(id))?,
-            None => self.profile_mut()?,
+            None => self.focused_profile_mut()?,
         };
         let page = Page {
             id: new.id.unwrap_or_else(Uuid::new_v4),
@@ -103,8 +103,8 @@ impl Engine {
     /// Lines into the page go with it: keys that led there stop navigating.
     pub(super) fn delete_page(&mut self, id: Uuid) -> Result<(), CommandError> {
         let owner = self.owner(id)?;
-        let on_screen =
-            owner.id == self.config.active_profile && self.navigation.current(owner) == id;
+        let device = owner.device;
+        let on_screen = self.config.is_active(owner.id) && self.navigation.current(owner) == id;
         let profile = self.owner_mut(id)?;
         if profile.home_page == id {
             return Err(CommandError::DeleteHome);
@@ -122,7 +122,7 @@ impl Engine {
         self.navigation.forget(id);
         self.save_navigation();
         if on_screen {
-            self.show_current_page();
+            self.show_current_page(device);
         }
         Ok(())
     }
@@ -134,15 +134,23 @@ impl Engine {
 
     /// Swaps with whatever is at the destination, so dropping a key on another never loses one.
     pub(super) fn move_key(&mut self, from: KeySlot, to: KeySlot) -> Result<(), CommandError> {
-        check_index(from.index)?;
-        check_index(to.index)?;
+        let device = self
+            .config
+            .device_of_page(from.page)
+            .ok_or(CommandError::UnknownPage(from.page))?;
+        if self.config.device_of_page(to.page) != Some(device) {
+            return Err(CommandError::OtherDevice);
+        }
+        self.check_index(device, from.index)?;
+        self.check_index(device, to.index)?;
         if from == to {
             return Ok(());
         }
+        self.check_same_kind(device, from.index, to.index)?;
         self.check_same_profile(from.page, to.page)?;
-        let active = self.config.active_profile;
+        let owner = self.owner(from.page)?.id;
+        let on_dock = self.config.is_active(owner);
         let profile = self.owner_mut(from.page)?;
-        let on_dock = profile.id == active;
         let Some(mut moving) = profile
             .page_mut(from.page)
             .and_then(|p| p.keys.remove(&from.index))
@@ -163,9 +171,9 @@ impl Engine {
             }
         }
         self.save()?;
-        let on_screen = self.navigation.current(self.profile()?);
+        let on_screen = self.current_page_id(device);
         if on_dock && (on_screen == from.page || on_screen == to.page) {
-            self.show_current_page();
+            self.show_current_page(device);
         }
         Ok(())
     }
@@ -173,11 +181,16 @@ impl Engine {
     /// The copy replaces whatever is at the destination and is a key of its own: its plugin
     /// placements get new ids, so the plugin tells it apart from the original.
     pub(super) fn copy_key(&mut self, from: KeySlot, to: KeySlot) -> Result<(), CommandError> {
-        check_index(from.index)?;
-        check_index(to.index)?;
+        let device = self
+            .config
+            .device_of_page(from.page)
+            .ok_or(CommandError::UnknownPage(from.page))?;
+        self.check_index(device, from.index)?;
+        self.check_index(device, to.index)?;
         if from == to {
             return Ok(());
         }
+        self.check_same_kind(device, from.index, to.index)?;
         self.check_same_profile(from.page, to.page)?;
         let mut copy = self
             .owner(from.page)?
@@ -198,15 +211,19 @@ impl Engine {
         from: KeySlot,
         new_page: Position,
     ) -> Result<KeySlot, CommandError> {
-        check_index(from.index)?;
         let profile = self.owner(from.page)?;
+        let device = profile.device;
+        self.check_index(device, from.index)?;
+        let model = self
+            .model_of(device)
+            .ok_or(CommandError::UnknownDevice(device))?;
         let page = profile
             .page(from.page)
             .ok_or(CommandError::UnknownPage(from.page))?;
         if !page.keys.contains_key(&from.index) {
             return Err(CommandError::EmptyKey(from.index));
         }
-        let (owner, nearest) = (profile.id, nearest_free(page, from.index));
+        let (owner, nearest) = (profile.id, nearest_free(model, page, from.index));
         if let Some(index) = nearest {
             let to = KeySlot {
                 page: from.page,
@@ -238,6 +255,20 @@ impl Engine {
         Ok(to)
     }
 
+    /// A key only goes onto a key and a dial onto a dial; page buttons take neither.
+    fn check_same_kind(&self, device: Uuid, from: u8, to: u8) -> Result<(), CommandError> {
+        match self.model_of(device) {
+            Some(model)
+                if model.is_dial(from) != model.is_dial(to)
+                    || !model.configurable(from)
+                    || !model.configurable(to) =>
+            {
+                Err(CommandError::OtherControl)
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Keys move and copy only between pages of one profile.
     fn check_same_profile(&self, from: Uuid, to: Uuid) -> Result<(), CommandError> {
         let profile = self.owner(from)?;
@@ -250,16 +281,19 @@ impl Engine {
         })
     }
 
+    /// Shows a page on its dock, with its profile if the dock showed another.
     pub(super) fn show_page(&mut self, id: Uuid) -> Result<(), CommandError> {
-        if self.profile()?.page(id).is_none() {
-            return Err(CommandError::UnknownPage(id));
+        let owner = self.owner(id)?;
+        let (profile, device) = (owner.id, owner.device);
+        if !self.config.is_active(profile) {
+            self.set_profile(profile)?;
         }
-        self.navigate(|nav, profile| nav.open(profile, id));
+        self.navigate(device, |nav, profile| nav.open(profile, id));
         Ok(())
     }
 }
 
-/// Where a new page goes and the id it gets; by default, the active profile and a new id.
+/// Where a new page goes and the id it gets; by default, the focused dock's profile and a new id.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NewPage {
     pub profile: Option<Uuid>,
@@ -273,21 +307,26 @@ fn drop_link_to(key: &mut Key, page: Uuid) {
     );
 }
 
-/// The free slot closest to `index` of the same shape, so a copy never changes size: the wide
-/// key has no other. Among equally close ones, those on its row win, then those after it, as one
-/// reads.
-fn nearest_free(page: &Page, index: u8) -> Option<u8> {
-    let free = |i: &u8| !page.keys.contains_key(i);
-    if index == WIDE_KEY {
-        return Some(WIDE_KEY).filter(free);
-    }
-    let place = |i: u8| (i32::from(i % COLUMNS), i32::from(i / COLUMNS));
-    let (x, y) = place(index);
-    (0..KEY_COUNT).filter(free).min_by_key(|&i| {
-        let (ix, iy) = place(i);
-        let (dx, dy) = (ix - x, iy - y);
-        (dx * dx + dy * dy, dy.abs(), i < index, i)
-    })
+/// The free control closest to `index` of the same shape, so a copy never changes size: a wide
+/// key has no other, a dial only goes on a dial. Among equally close ones, those on its row win,
+/// then those after it, as one reads.
+fn nearest_free(model: &DeviceModel, page: &Page, index: u8) -> Option<u8> {
+    let shape = |i: u8| (model.image_size(i), model.is_dial(i));
+    let cell = |i: u8| {
+        model.control(i).map_or((0, 0), |c| {
+            (i32::from(c.cell.column), i32::from(c.cell.row))
+        })
+    };
+    let (x, y) = cell(index);
+    model
+        .indexes()
+        .filter(|&i| model.configurable(i) && shape(i) == shape(index))
+        .filter(|i| !page.keys.contains_key(i))
+        .min_by_key(|&i| {
+            let (ix, iy) = cell(i);
+            let (dx, dy) = (ix - x, iy - y);
+            (dx * dx + dy * dy, dy.abs(), i < index, i)
+        })
 }
 
 fn clean_name(name: &str) -> String {
@@ -298,6 +337,7 @@ fn clean_name(name: &str) -> String {
 mod tests {
     use super::*;
     use crate::config::Appearance;
+    use crate::driver::ulanzi::{KEY_COUNT, WIDE_KEY};
     use crate::render::{Background, Color};
 
     #[test]
@@ -323,6 +363,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         };
         drop_link_to(&mut key, here);
         assert_eq!(key.actions.len(), 2, "lines elsewhere stay");
@@ -343,6 +384,7 @@ mod tests {
             double_press: Vec::new(),
             long_press: Vec::new(),
             second_state: None,
+            turns: None,
         }
     }
 
@@ -355,23 +397,40 @@ mod tests {
         }
     }
 
+    fn model(id: &str) -> &'static DeviceModel {
+        crate::driver::model(id).unwrap()
+    }
+
     #[test]
     fn a_duplicate_goes_to_the_nearest_free_slot_on_its_row_first() {
-        assert_eq!(nearest_free(&page_with([6]), 6), Some(7));
-        assert_eq!(nearest_free(&page_with([6, 7]), 6), Some(5));
-        assert_eq!(nearest_free(&page_with([5, 6, 7]), 6), Some(11));
+        let d200 = model("ulanzi.d200");
+        assert_eq!(nearest_free(d200, &page_with([6]), 6), Some(7));
+        assert_eq!(nearest_free(d200, &page_with([6, 7]), 6), Some(5));
+        assert_eq!(nearest_free(d200, &page_with([5, 6, 7]), 6), Some(11));
     }
 
     #[test]
     fn a_duplicate_keeps_its_shape() {
-        assert_eq!(nearest_free(&page_with([WIDE_KEY]), WIDE_KEY), None);
-        assert_eq!(nearest_free(&page_with(0..KEY_COUNT), 11), None);
+        let d200 = model("ulanzi.d200");
+        assert_eq!(nearest_free(d200, &page_with([WIDE_KEY]), WIDE_KEY), None);
+        assert_eq!(nearest_free(d200, &page_with(0..KEY_COUNT), 11), None);
+        let d200x = model("ulanzi.d200x");
+        assert_eq!(
+            nearest_free(d200x, &page_with([17]), 17),
+            Some(18),
+            "a dial goes on a dial"
+        );
+        assert_eq!(nearest_free(d200x, &page_with([17, 18, 19]), 17), None);
     }
 
     #[test]
     fn a_full_page_has_no_slot_for_a_duplicate() {
         assert_eq!(
-            nearest_free(&page_with((0..KEY_COUNT).chain([WIDE_KEY])), 6),
+            nearest_free(
+                model("ulanzi.d200"),
+                &page_with((0..KEY_COUNT).chain([WIDE_KEY])),
+                6
+            ),
             None
         );
     }

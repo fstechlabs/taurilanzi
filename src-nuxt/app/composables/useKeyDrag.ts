@@ -1,5 +1,6 @@
 import { commands } from '~/ipc/bindings'
 import type { KeyRef } from '~/composables/useWorkspace'
+import { reasonOf } from '~/lib/errors'
 import { t } from '~/lib/i18n'
 
 /** Pixels the pointer must travel before a press on a key becomes a drag. */
@@ -8,7 +9,8 @@ const THRESHOLD = 5
 interface Drag {
   from: KeyRef
   image: string | null
-  wide: boolean
+  /** Width over height of the key dragged. */
+  aspect: number
   x: number
   y: number
   over: KeyRef | null
@@ -19,7 +21,7 @@ interface Drag {
 const drag = shallowRef<Drag | null>(null)
 /** A copy dropped on a configured key, waiting for the user to accept replacing it. */
 const replacing = shallowRef<{ from: KeyRef, to: KeyRef } | null>(null)
-let pending: { from: KeyRef, image: string | null, wide: boolean, x: number, y: number } | null = null
+let pending: { from: KeyRef, image: string | null, aspect: number, x: number, y: number } | null = null
 /** A drag ends with a click on the key it started from; that click must not select it. */
 let swallowClick = false
 
@@ -60,11 +62,11 @@ export function useKeyDrag() {
   const { show } = useToasts()
   const { select } = useWorkspace()
 
-  function press(event: PointerEvent, from: KeyRef, image: string | null, wide: boolean) {
+  function press(event: PointerEvent, from: KeyRef, image: string | null, aspect: number) {
     if (event.button !== 0 || !image) {
       return
     }
-    pending = { from, image, wide, x: event.clientX, y: event.clientY }
+    pending = { from, image, aspect, x: event.clientX, y: event.clientY }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
 
@@ -83,7 +85,7 @@ export function useKeyDrag() {
     drag.value = {
       from: from.from,
       image: from.image,
-      wide: from.wide,
+      aspect: from.aspect,
       x: event.clientX,
       y: event.clientY,
       over: slotAt(event.clientX, event.clientY),
@@ -122,7 +124,7 @@ export function useKeyDrag() {
       }
     }
     catch (err) {
-      show(t(copy ? 'dock.key.errors.copy' : 'dock.key.errors.move'), err instanceof Error ? err.message : String(err))
+      show(t(copy ? 'dock.key.errors.copy' : 'dock.key.errors.move'), reasonOf(err))
     }
   }
 

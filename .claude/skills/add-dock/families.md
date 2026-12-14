@@ -22,7 +22,8 @@ Estimated share (mean of the share of Amazon EU reviews and of Amazon US monthly
 ## Ulanzi (`ulanzi`)
 
 Ulanzi's own hardware: a Rockchip SoC running Linux, not Mirabox's. USB `2207:0019` for the
-D200, D200H and D200X. Already driven for the D200 (`driver/d200/`, to move to `driver/ulanzi/`).
+D200, D200H and D200X. The D200 and the D200X are driven in `driver/ulanzi/` (fact sheet in
+`docs/devices/ulanzi.md`).
 
 - Framing: report ID `0x00` + 1024 bytes; `7C 7C`, 2-byte command (big-endian), 4-byte length
   (little-endian). Pages go as a ZIP with a JSON manifest and PNGs; a padding entry first keeps
@@ -30,8 +31,13 @@ D200, D200H and D200X. Already driven for the D200 (`driver/d200/`, to move to `
   `SerialNumber`, `DeviceType`, `Dversion`, `HardwareVersion`).
 - D200: 13 keys of 196 px, wide window 452×196 (index 13). [H, our own driver]
 - D200X: 14 screens (13 is the wide window), page buttons on inputs 15 and 16, dials on 17–19.
-  A dial input has payload byte 2 = `0x02`; byte 3 is 0 release, 1 press, 2 left, 3 right. [M]
-  Open: the `DeviceType` string that tells it from a D200. Sources:
+  A dial input has payload byte 2 = `0x02`; byte 3 is 0 release, 1 press, 2 left, 3 right, and
+  other values for turns while the dial is held (4 is right). A dial sends its press and its
+  release together, when it is let go. [M, confirmed on a real D200X by a user's patch of this
+  app, issue #11]
+  Its USB id and its `DeviceType` are the D200's (same user, issue #11): nothing in its identity
+  tells it from a D200, so the model is told by what it sends (an input from 15 to 19) or chosen
+  by the user. Open: whether the info reply differs elsewhere (`HardwareVersion`). Sources:
   `edubox/opendeck-ulanzi-d200x`, `bitfocus/companion-surface-ulanzi-stream-controller`,
   `Tyaaa-aa/Ulanzi-Deck-Linux`, Ulanzi's plugin SDK (`UlanziTechnology/UlanziDeckPlugin-SDK`,
   dial canvas 126×140 per dial).

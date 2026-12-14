@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { Copy } from '@lucide/vue'
+import { keyRadius } from '~/lib/dock'
+
+/** The ghost is as tall as a small key, and as wide as the key dragged. */
+const HEIGHT = 56
 
 const { drag } = useKeyDrag()
 </script>
@@ -15,7 +19,7 @@ const { drag } = useKeyDrag()
         :src="drag.image"
         alt=""
         class="opacity-90 shadow-2xl ring-2 ring-sky-400"
-        :class="drag.wide ? 'h-14 w-32 rounded-[4%/9%]' : 'size-14 rounded-[9%]'"
+        :style="{ height: `${HEIGHT}px`, width: `${HEIGHT * drag.aspect}px`, borderRadius: keyRadius(drag.aspect) }"
       >
       <span
         v-if="drag.copy"

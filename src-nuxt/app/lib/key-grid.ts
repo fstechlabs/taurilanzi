@@ -1,7 +1,10 @@
+import type { DeviceModel } from '~/types/engine'
+
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
-/** Which key is in each row and column of a dock; a key spanning columns appears in each. */
-export type KeyLayout = readonly (readonly number[])[]
+/** Which key is in each row and column of a dock; a key spanning columns appears in each, and a
+ * cell with nothing to select (a page button) is empty. */
+export type KeyLayout = readonly (readonly (number | undefined)[])[]
 
 /** The D200's keys as they sit on the dock: the wide key (13) takes the last two columns. */
 export const D200_LAYOUT: KeyLayout = [
@@ -9,6 +12,23 @@ export const D200_LAYOUT: KeyLayout = [
   [5, 6, 7, 8, 9],
   [10, 11, 12, 13, 13],
 ]
+
+/** The keys and dials of a model where they sit in its grid. */
+export function layoutOf(model: DeviceModel): KeyLayout {
+  const rows: (number | undefined)[][] = Array.from({ length: model.rows }, () => Array.from({ length: model.columns }, () => undefined))
+  for (const control of model.controls) {
+    if (control.kind.type === 'page_button') {
+      continue
+    }
+    const { row, column, row_span, column_span } = control.cell
+    for (let r = row; r < row + row_span; r++) {
+      for (let c = column; c < column + column_span; c++) {
+        rows[r]![c] = control.index
+      }
+    }
+  }
+  return rows
+}
 
 export const ARROW_DIRECTIONS: Record<string, Direction> = {
   ArrowUp: 'up',
