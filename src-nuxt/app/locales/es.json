@@ -993,7 +993,9 @@
       "notRunning": "El plugin no está en marcha ahora mismo: puede que sus ajustes no carguen hasta que arranque.",
       "noSettings": "Esta acción no tiene ajustes: el plugin la maneja por su cuenta.",
       "settingsOf": "Ajustes de {name}",
-      "website": "Página de {name}"
+      "website": "Página de {name}",
+      "open": "Abrir ajustes",
+      "openFailed": "No se pudieron abrir los ajustes del plugin"
     },
     "sound": {
       "modes": {

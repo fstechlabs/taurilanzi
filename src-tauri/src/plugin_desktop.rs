@@ -1,8 +1,9 @@
 //! What plugins ask of the desktop, done with Tauri: messages for the UI, their own windows, file
-//! dialogs and the hidden pages that run plugins made of HTML.
+//! dialogs, the hidden pages that run plugins made of HTML and the window of their inspectors.
 
 use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_specta::Event;
@@ -63,7 +64,14 @@ pub fn new_window_handler(
         })
         .build();
         match built {
-            Ok(window) => NewWindowResponse::Create { window },
+            Ok(window) => {
+                // Over the inspector that floats, which would cover it otherwise.
+                #[cfg(all(target_os = "macos", not(feature = "e2e")))]
+                if app.get_webview_window(INSPECTOR).is_some() {
+                    crate::window::float_over_app(&window);
+                }
+                NewWindowResponse::Create { window }
+            }
             Err(err) => {
                 log::warn!("could not open the window of a plugin: {err}");
                 NewWindowResponse::Deny
@@ -73,10 +81,102 @@ pub fn new_window_handler(
 }
 
 /// What the plugin host serves: `http://127.0.0.1:<port>/plugins/…`.
-fn plugin_page(url: &tauri::Url) -> bool {
+pub fn plugin_page(url: &tauri::Url) -> bool {
     url.scheme() == "http"
         && matches!(url.host_str(), Some("127.0.0.1" | "localhost"))
         && url.path().starts_with("/plugins/")
+}
+
+/// A page the plugin host listening on `port` serves, which is all the inspector window opens.
+pub fn inspector_page(url: &str, port: u16) -> Option<tauri::Url> {
+    parse(url).filter(|page| plugin_page(page) && page.port() == Some(port))
+}
+
+/// The window of the property inspector being shown, one at a time as in Ulanzi Studio.
+pub const INSPECTOR: &str = "inspector";
+/// The card of the app's dialogs, which the theme of Ulanzi's pages leaves showing through.
+const CARD: Color = Color(0x17, 0x17, 0x17, 0xff);
+/// Stream Dock shows these pages as they are, over its own grey, in a column this wide.
+const STREAM_DOCK_GREY: Color = Color(0x2d, 0x2d, 0x2d, 0xff);
+const STREAM_DOCK_WIDTH: f64 = 430.0;
+const WIDTH: f64 = 600.0;
+const HEIGHT: f64 = 640.0;
+
+/// Shows the property inspector of an action, or moves the one open to it. It is the top page of
+/// its window, as the plugin's own main page is of its hidden one: browsers keep apart what a page
+/// stores (IndexedDB, localStorage) when it is framed by another site, and plugins share those
+/// between their main page and their inspectors.
+pub fn open_inspector(
+    app: &AppHandle,
+    url: tauri::Url,
+    title: &str,
+    stream_deck: bool,
+) -> tauri::Result<()> {
+    let background = if stream_deck { STREAM_DOCK_GREY } else { CARD };
+    if let Some(window) = app.get_webview_window(INSPECTOR) {
+        window.set_background_color(Some(background))?;
+        window.set_title(title)?;
+        window.navigate(url)?;
+        let _ = window.unminimize();
+        window.show()?;
+        // Test windows never take the focus from whatever the user is working on.
+        if cfg!(feature = "e2e") {
+            return Ok(());
+        }
+        return window.set_focus();
+    }
+    let width = if stream_deck {
+        STREAM_DOCK_WIDTH
+    } else {
+        WIDTH
+    };
+    let builder = WebviewWindowBuilder::new(app, INSPECTOR, WebviewUrl::External(url))
+        .title(title)
+        .inner_size(width, HEIGHT)
+        .min_inner_size(320.0, 240.0)
+        .background_color(background)
+        .on_new_window(new_window_handler(app.clone()));
+    // Like the main window of the tests: behind the user's windows, without the focus.
+    #[cfg(feature = "e2e")]
+    let builder = builder
+        .background_throttling(BackgroundThrottlingPolicy::Disabled)
+        .focused(false)
+        .always_on_bottom(true);
+    let mut builder = builder;
+    match app.get_webview_window(crate::window::MAIN) {
+        Some(main) => {
+            if let Some((x, y)) = centered_over(&main, width, HEIGHT) {
+                builder = builder.position(x, y);
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                builder = builder.parent(&main)?;
+            }
+        }
+        None => builder = builder.center(),
+    }
+    let _window = builder.build()?;
+    #[cfg(all(target_os = "macos", not(feature = "e2e")))]
+    crate::window::float_over_app(&_window);
+    #[cfg(all(target_os = "macos", feature = "e2e"))]
+    crate::window::keep_drawing_when_covered(&_window);
+    Ok(())
+}
+
+pub fn close_inspector(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(INSPECTOR) {
+        let _ = window.destroy();
+    }
+}
+
+fn centered_over(main: &tauri::WebviewWindow, width: f64, height: f64) -> Option<(f64, f64)> {
+    let scale = main.scale_factor().ok()?;
+    let at = main.outer_position().ok()?.to_logical::<f64>(scale);
+    let size = main.outer_size().ok()?.to_logical::<f64>(scale);
+    Some((
+        at.x + (size.width - width) / 2.0,
+        at.y + (size.height - height) / 2.0,
+    ))
 }
 
 impl Desktop for TauriDesktop {
@@ -181,5 +281,21 @@ mod tests {
         assert!(!page("https://127.0.0.1:3906/plugins/a.html"));
         assert!(!page("http://evil.example/plugins/a.html"));
         assert!(!page("https://github.com/a/b"));
+    }
+
+    #[test]
+    fn the_inspector_window_opens_pages_of_this_host_alone() {
+        let page = "http://127.0.0.1:3906/plugins/com.a.ulanziPlugin/inspector.html?uuid=a";
+        assert_eq!(
+            inspector_page(page, 3906).map(String::from),
+            Some(page.to_owned())
+        );
+        assert!(inspector_page(page, 3907).is_none());
+        assert!(
+            inspector_page("http://127.0.0.1/plugins/com.a.ulanziPlugin/a.html", 3906).is_none()
+        );
+        assert!(inspector_page("http://127.0.0.1:3906/__taurilanzi/log", 3906).is_none());
+        assert!(inspector_page("https://example.com:3906/plugins/a.html", 3906).is_none());
+        assert!(inspector_page("not an address", 3906).is_none());
     }
 }
