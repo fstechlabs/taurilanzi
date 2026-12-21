@@ -7,7 +7,7 @@ use std::fmt::Write;
 use super::design::{Color, CoverShape, Drawing, ImageData, LockState};
 use super::hass_widgets::Figure;
 use super::svg::SAFE_MARGIN;
-use super::widgets::{Anchor, CAP, Chart, Font, PAD, Pen, ellipsize};
+use super::widgets::{Anchor, CAP, Chart, Font, PAD, Pen, ellipsize, text_width};
 
 const SKY: Color = Color::rgb(96, 165, 250);
 const WATER: Color = Color::rgb(43, 154, 249);
@@ -102,32 +102,32 @@ impl Pen<'_> {
                 18.0 * u,
             )
         });
-        let value_size = |room: f32| {
-            (32.0 * u).min(room / Self::value_width(tile.figure.value, tile.figure.unit).max(0.01))
-        };
+        let width = Self::value_width(tile.figure.value, tile.figure.unit).max(0.01);
+        let value_size = |room: f32| (32.0 * u).min(room / width);
+        let fixed = self.value_size.map(|_| self.value_size(32.0 * u, ih * 0.4));
         // The badge goes beside the value while both read, and takes its place otherwise.
         let mut badge = tile.badge.map(|text| {
             let font = Font::new(24.0 * u, 700, tint).fit(text, iw * 0.5);
             (text, font)
         });
-        let beside = badge.map_or(0.0, |(text, font)| {
-            super::widgets::text_width(text, font) + gap
-        });
+        if fixed.is_some_and(|size| {
+            let beside = badge.map_or(0.0, |(text, font)| text_width(text, font) + gap);
+            size * width > iw - beside
+        }) {
+            badge = None;
+        }
+        let beside = badge.map_or(0.0, |(text, font)| text_width(text, font) + gap);
         let mut figure = Some(tile.figure);
-        let mut size = value_size(iw - beside);
-        if let Some((text, _)) = badge.filter(|_| size < 24.0 * u) {
+        let mut size = fixed.unwrap_or_else(|| value_size(iw - beside));
+        if let Some((text, _)) = badge.filter(|_| fixed.is_none() && size < 24.0 * u) {
             figure = None;
             let font = Font::new(32.0 * u, 700, tint).fit(text, iw);
             size = font.size;
             badge = Some((text, font));
         }
-        let size = size.max(20.0 * u);
+        let size = fixed.unwrap_or(size.max(20.0 * u));
         let room = iw - if figure.is_some() { beside } else { 0.0 };
-        let value = ellipsize(
-            tile.figure.value,
-            Font::new(size, 700, self.color),
-            room - tile.figure.unit.map_or(0.0, |_| size),
-        );
+        let value = self.beside_unit(tile.figure, size, room);
         let footer =
             size * CAP + name.as_ref().map_or(0.0, |(_, font)| gap + font.size * CAP) + gap * 1.5;
         let s = iw.min(ih - footer);
@@ -164,6 +164,18 @@ impl Pen<'_> {
                 }
             }
         }
+    }
+
+    /// A value cut to leave room for its unit after it.
+    fn beside_unit(&self, figure: Figure, size: f32, room: f32) -> String {
+        if self.value_size.is_some() {
+            return self.cut_value(figure, size, room);
+        }
+        ellipsize(
+            figure.value,
+            Font::new(size, 700, self.color),
+            room - figure.unit.map_or(0.0, |_| size),
+        )
     }
 
     /// The drawing on the left and the name, value and the lines that fit on the right.
@@ -219,22 +231,33 @@ impl Pen<'_> {
         let below = |lines: &[(u8, String, Font)]| -> f32 {
             lines.iter().map(|(_, _, f)| gap + f.size * CAP).sum()
         };
+        let fixed = self
+            .value_size
+            .filter(|_| value)
+            .map(|_| self.value_size(58.0 * u, ih - above));
         let size_for = |lines: &[(u8, String, Font)]| {
             if !value {
                 return 0.0;
+            }
+            if let Some(size) = fixed {
+                return size;
             }
             (58.0 * u)
                 .min(room / Self::value_width(tile.figure.value, tile.figure.unit).max(0.01))
                 .min((ih - above - below(lines)) / CAP)
         };
         let mut size = size_for(&lines);
-        while value && size < 34.0 * u && !lines.is_empty() {
+        let cramped = |size: f32, lines: &[(u8, String, Font)]| match fixed {
+            Some(size) => above + size * CAP + below(lines) > ih,
+            None => value && size < 34.0 * u,
+        };
+        while cramped(size, &lines) && !lines.is_empty() {
             if let Some(least) = (0..lines.len()).min_by_key(|&i| lines[i].0) {
                 lines.remove(least);
             }
             size = size_for(&lines);
         }
-        let size = size.max(if value { 20.0 * u } else { 0.0 });
+        let size = fixed.unwrap_or(size.max(if value { 20.0 * u } else { 0.0 }));
         let block = above + if value { size * CAP } else { -gap } + below(&lines);
         let mut y = PAD + (ih - block).max(0.0) / 2.0;
         if let Some((text, font)) = &name {
@@ -244,11 +267,7 @@ impl Pen<'_> {
         }
         if value {
             y += size * CAP;
-            let shown = ellipsize(
-                tile.figure.value,
-                Font::new(size, 700, self.color),
-                room - tile.figure.unit.map_or(0.0, |_| size),
-            );
+            let shown = self.beside_unit(tile.figure, size, room);
             self.value(
                 left,
                 y,
@@ -370,11 +389,9 @@ impl Pen<'_> {
         let gap = 7.0 * u;
         let value_size = (if wide { 44.0 } else { 46.0 } * u)
             .min(0.98 * inside / Self::value_width(tile.figure.value, tile.figure.unit).max(0.01));
-        let value = ellipsize(
-            tile.figure.value,
-            Font::new(value_size, 700, self.color),
-            inside,
-        );
+        let value_size = self.value_size(value_size, r * 0.7);
+        let value = self.cut_value(tile.figure, value_size, inside);
+        let value = ellipsize(&value, Font::new(value_size, 700, self.color), inside);
         let below: Vec<(&str, Font)> = if wide {
             Vec::new()
         } else {

@@ -25,19 +25,6 @@ pub fn view(
     assets: &AssetStore,
     now: Timestamp,
 ) -> WidgetContent {
-    let mut content = shown(widget, servers, assets, now);
-    if let WidgetContent::Entity { value_size, .. } = &mut content {
-        *value_size = widget.value_size();
-    }
-    content
-}
-
-fn shown(
-    widget: &Widget,
-    servers: &BTreeMap<Uuid, HassReport>,
-    assets: &AssetStore,
-    now: Timestamp,
-) -> WidgetContent {
     let missing_server = HassReport::default();
     let hass = widget
         .hass_server()
@@ -75,7 +62,6 @@ fn shown(
                     on: None,
                     tint: None,
                     icon: image,
-                    value_size: None,
                 };
             }
             match domain(entity) {
@@ -102,7 +88,6 @@ fn shown(
                         },
                         tint: tile.color,
                         icon: image,
-                        value_size: None,
                     }
                 }
             }
@@ -184,7 +169,6 @@ fn shown(
                 on: None,
                 tint: None,
                 icon: None,
-                value_size: None,
             }
         }
         _ => WidgetContent::Phrase {
@@ -204,7 +188,6 @@ fn offline(label: Option<String>, icon: Option<ImageData>) -> WidgetContent {
         on: Some(false),
         tint: None,
         icon,
-        value_size: None,
     }
 }
 
@@ -219,7 +202,6 @@ fn missing(label: Option<String>, icon: Option<ImageData>) -> WidgetContent {
         on: Some(false),
         tint: None,
         icon,
-        value_size: None,
     }
 }
 
@@ -721,30 +703,7 @@ fn forecast_day(day: &Forecast, today: jiff::civil::Date) -> WeatherDay {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
-
-    #[test]
-    fn a_set_size_reaches_the_value_even_without_a_connection() {
-        let dir = tempfile::tempdir().unwrap();
-        let assets = AssetStore::open(dir.path().to_path_buf()).unwrap();
-        let size_drawn = |kind: &str, size: Value| {
-            let widget: Widget = serde_json::from_value(json!({
-                "kind": kind, "entity": "sensor.a", "template": "{{ 1 }}", "value_size": size,
-                "style": { "color": { "r": 255, "g": 255, "b": 255 }, "accent": { "r": 0, "g": 0, "b": 0 }, "font_family": "Inter" },
-            }))
-            .unwrap();
-            match view(&widget, &BTreeMap::new(), &assets, Timestamp::UNIX_EPOCH) {
-                WidgetContent::Entity { value_size, .. } => value_size,
-                other => panic!("not a card: {other:?}"),
-            }
-        };
-        for kind in ["hass_entity", "hass_template"] {
-            assert_eq!(size_drawn(kind, json!(38)), Some(38.0));
-            assert_eq!(size_drawn(kind, Value::Null), None);
-        }
-    }
 
     #[test]
     fn numbers_read_as_home_assistant_shows_them() {

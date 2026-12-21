@@ -132,10 +132,6 @@ pub enum Widget {
         /// `""` for any other state and `#20` for values from 20 up, as a battery's.
         #[serde(default)]
         icons: BTreeMap<String, String>,
-        /// The font size of its value, 10 to 80. None is as large as it fits, which changes with
-        /// the value; a set size stays, and what does not fit is wrapped or cut.
-        #[serde(default)]
-        value_size: Option<f32>,
         style: WidgetStyle,
     },
     /// How a number of Home Assistant went in the last hours.
@@ -183,9 +179,6 @@ pub enum Widget {
         template: String,
         #[serde(default)]
         label: String,
-        /// Same as that of an entity's card.
-        #[serde(default)]
-        value_size: Option<f32>,
         style: WidgetStyle,
     },
     /// An entity of Home Assistant drawn as what it is: a curtain as open as it is, the dial of
@@ -297,6 +290,11 @@ pub struct WidgetStyle {
     /// Seconds, labels, bars and hands that stand out.
     pub accent: Color,
     pub font_family: String,
+    /// The font size of the value, 10 to 120 on a key 196 px tall. None is as large as it fits,
+    /// which changes with the value; a set size stays, and what does not fit is wrapped or cut.
+    /// Only for widgets whose value has a size of its own.
+    #[serde(default)]
+    pub value_size: Option<f32>,
 }
 
 /// What a digital clock shows under the time.
@@ -336,13 +334,36 @@ fn yes() -> bool {
 }
 
 impl Widget {
-    /// The size its value is always written at, when it does not follow the room there is.
-    pub fn value_size(&self) -> Option<f32> {
+    /// Whether it writes a value as large as it fits, which its style can keep at one size.
+    pub fn sizes_its_value(&self) -> bool {
         match self {
-            Self::HassEntity { value_size, .. } | Self::HassTemplate { value_size, .. } => {
-                *value_size
-            }
-            _ => None,
+            Self::DigitalClock { .. }
+            | Self::SystemMonitor { .. }
+            | Self::Network { .. }
+            | Self::Countdown { .. }
+            | Self::WorldClocks { .. }
+            | Self::Timer { .. }
+            | Self::Battery { .. }
+            | Self::Latency { .. }
+            | Self::Moon { .. }
+            | Self::Stopwatch { .. }
+            | Self::Counter { .. }
+            | Self::WordClock { .. }
+            | Self::Phrases { .. }
+            | Self::HassEntity { .. }
+            | Self::HassGraph { .. }
+            | Self::HassEntities { .. }
+            | Self::HassWeather { .. }
+            | Self::HassTemplate { .. }
+            | Self::HassTile { .. } => true,
+            Self::AnalogClock { .. }
+            | Self::Calendar { .. }
+            | Self::NowPlaying { .. }
+            | Self::Temperatures { .. }
+            | Self::TopProcesses { .. }
+            | Self::Volume { .. }
+            | Self::Progress { .. }
+            | Self::HassPicture { .. } => false,
         }
     }
 
@@ -414,6 +435,7 @@ mod tests {
             color: Color::WHITE,
             accent: Color::rgb(255, 102, 0),
             font_family: "Inter".into(),
+            value_size: None,
         }
     }
 

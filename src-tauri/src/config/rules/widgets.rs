@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 
-use super::appearance::TEXT_SIZE;
 use super::asset_lookup::Assets;
 use super::problem::{Problem, at_most, fail, within_range};
 use crate::config::widgets::{HassItem, Metric, Period, Widget, WorldClock};
@@ -17,6 +16,7 @@ const HOST_MAX: usize = 253;
 const HASS_CARD_LABEL_MAX: usize = 40;
 const HASS_LABEL_MAX: usize = 32;
 const HASS_ITEM_LABEL_MAX: usize = 16;
+const VALUE_SIZE: (f32, f32) = (10.0, 120.0);
 const METRICS: (usize, usize) = (1, 4);
 const PERIODS: (usize, usize) = (1, 4);
 const WORLD_CLOCKS: (usize, usize) = (1, 3);
@@ -42,8 +42,11 @@ pub(super) fn check_widget(widget: &Widget, assets: &impl Assets) -> Result<(), 
     if widget.style().font_family.trim().is_empty() {
         return fail("style.font_family cannot be empty");
     }
-    if let Some(size) = widget.value_size() {
-        within_range("value_size", size, TEXT_SIZE)?;
+    if let Some(size) = widget.style().value_size {
+        if !widget.sizes_its_value() {
+            return fail("style.value_size must be null: the texts of this widget keep one size");
+        }
+        within_range("style.value_size", size, VALUE_SIZE)?;
     }
     match widget {
         Widget::DigitalClock { zone, label, .. } | Widget::AnalogClock { zone, label, .. } => {
@@ -344,22 +347,33 @@ mod tests {
         };
         assert!(ok(picture(2)) && ok(picture(3600)));
         assert!(!ok(picture(1)) && !ok(picture(3601)));
-        for kind in ["hass_entity", "hass_template"] {
-            let sized = |size: Value| {
-                widget(
-                    kind,
-                    json!({ "entity": "sensor.a", "template": "{{ 1 }}", "value_size": size }),
-                )
-            };
-            assert!(ok(sized(Value::Null)) && ok(sized(json!(10))) && ok(sized(json!(80))));
-            assert!(!ok(sized(json!(9))));
-            assert_eq!(
-                message(&sized(json!(81)), &assets),
-                "value_size must be 10 to 80, got 81"
-            );
-        }
         let tile = |hours: u32| widget("hass_tile", json!({ "entity": "light.a", "hours": hours }));
         assert!(ok(tile(24)) && !ok(tile(200)));
+    }
+
+    #[test]
+    fn only_values_that_follow_their_room_take_a_size() {
+        let (_dir, assets) = assets();
+        let sized = |kind: &str, fields: Value, size: Value| {
+            let mut json = serde_json::to_value(widget(kind, fields)).unwrap();
+            json["style"]["value_size"] = size;
+            serde_json::from_value::<Widget>(json).unwrap()
+        };
+        let template = |size: Value| sized("hass_template", json!({ "template": "{{ 1 }}" }), size);
+        for size in [Value::Null, json!(10), json!(120)] {
+            assert!(check_widget(&template(size), &assets).is_ok());
+        }
+        assert!(check_widget(&template(json!(9)), &assets).is_err());
+        assert_eq!(
+            message(&template(json!(121)), &assets),
+            "style.value_size must be 10 to 120, got 121"
+        );
+        assert!(check_widget(&sized("battery", json!({}), json!(40)), &assets).is_ok());
+        assert!(check_widget(&sized("calendar", json!({}), Value::Null), &assets).is_ok());
+        assert_eq!(
+            message(&sized("calendar", json!({}), json!(40)), &assets),
+            "style.value_size must be null: the texts of this widget keep one size"
+        );
     }
 
     #[test]

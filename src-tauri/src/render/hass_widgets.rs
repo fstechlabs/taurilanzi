@@ -24,7 +24,6 @@ pub(super) struct Card<'a> {
     pub(super) level: Option<f32>,
     pub(super) tint: Option<Color>,
     pub(super) icon: Option<&'a ImageData>,
-    pub(super) value_size: Option<f32>,
 }
 
 /// A value as it is drawn: its text, its unit and whether what it shows is on.
@@ -191,7 +190,7 @@ impl Pen<'_> {
         let above = label.as_ref().map_or(0.0, |(_, f)| f.size * CAP + gap);
         let value = |below: f32, pen: &Self| {
             let height = (ih - above - below).max(12.0 * u);
-            pen.card_figure(card, room, height, 70.0 * u)
+            pen.figure_size(card.figure, room, height, 70.0 * u)
         };
         let below = |detail: &Option<(String, Font)>,
                      extra: &Option<(String, Font)>,
@@ -205,11 +204,13 @@ impl Pen<'_> {
         let (mut size, mut lines) = value(below(&detail, &extra, bar), self);
         // Lines are only given up while the value is short of height, not of width.
         let widest = value(0.0, self).0;
-        let cramped = |size: f32, lines: &[String], below: f32| match card.value_size {
-            Some(_) => above + Self::lines_height(size, lines) + below > ih,
+        let cramped = |size: f32, lines: &[String], below: f32, pen: &Self| match pen.value_size {
+            Some(set) => {
+                size < set * u - 0.01 || above + Self::lines_height(size, lines) + below > ih
+            }
             None => size < (36.0 * u).min(widest - 0.5),
         };
-        while cramped(size, &lines, below(&detail, &extra, bar))
+        while cramped(size, &lines, below(&detail, &extra, bar), self)
             && (extra.is_some() || detail.is_some() || bar.is_some())
         {
             if extra.is_some() {
@@ -280,7 +281,7 @@ impl Pen<'_> {
         let footer = name.as_ref().map_or(0.0, |(_, font)| font.size * CAP + gap)
             + bar.map_or(0.0, |(_, height)| height + gap);
         let height = (pad + ih - footer - top).max(12.0 * u);
-        let (size, lines) = self.card_figure(card, iw, height, 80.0 * u);
+        let (size, lines) = self.figure_size(card.figure, iw, height, 80.0 * u);
         if let Some(size) = circle {
             self.icon_circle(card.icon, pad, pad + (header - size) / 2.0, size, tint, off);
         }
@@ -300,38 +301,29 @@ impl Pen<'_> {
         }
     }
 
-    /// The size and lines of a card's value: the size set for it, or as large as it fits.
-    fn card_figure(
+    /// Words at a size that does not change: on as many lines as `height` holds, and what is left
+    /// over is cut.
+    pub(super) fn fixed_lines(
         &self,
-        card: &Card,
+        text: &str,
+        size: f32,
         width: f32,
         height: f32,
-        largest: f32,
-    ) -> (f32, Vec<String>) {
-        match card.value_size {
-            Some(size) => {
-                let size = size * self.unit;
-                (size, Self::fixed_lines(card.figure, size, width, height))
-            }
-            None => self.figure_size(card.figure, width, height, largest),
-        }
-    }
-
-    /// A value at a size that does not change: words too long for one line go on in as many as
-    /// `height` holds, and what is left over is cut.
-    fn fixed_lines(figure: Figure, size: f32, width: f32, height: f32) -> Vec<String> {
+    ) -> Vec<String> {
         let font = Font::new(size, 700, Color::WHITE);
-        if figure.unit.is_some() {
-            let unit = Self::value_width("", figure.unit) * size;
-            return vec![ellipsize(figure.value, font, width - unit)];
-        }
-        let mut lines = wrap(figure.value, font, width);
+        let mut lines = wrap(text, font, width);
         let most = (((height / size + 0.3) / (CAP + 0.3)) as usize).max(1);
         if lines.len() > most {
             let rest = lines.split_off(most - 1).join(" ");
             lines.push(rest);
         }
-        lines.iter().map(|l| ellipsize(l, font, width)).collect()
+        lines.iter().map(|l| self.cut(l, font, width)).collect()
+    }
+
+    /// A value cut to fit `width` with its unit, when its size is set.
+    pub(super) fn cut_value(&self, figure: Figure, size: f32, width: f32) -> String {
+        let unit = Self::value_width("", figure.unit) * size;
+        self.cut(figure.value, Font::new(size, 700, self.color), width - unit)
     }
 
     /// The size and lines of a value in `width` and `height`: one line when it has a unit,
@@ -343,6 +335,14 @@ impl Pen<'_> {
         height: f32,
         largest: f32,
     ) -> (f32, Vec<String>) {
+        if self.value_size.is_some() {
+            let size = self.value_size(largest, height);
+            let lines = match figure.unit {
+                Some(_) => vec![self.cut_value(figure, size, width)],
+                None => self.fixed_lines(figure.value, size, width, height),
+            };
+            return (size, lines);
+        }
         match figure.unit {
             Some(_) => (
                 largest
@@ -438,6 +438,9 @@ impl Pen<'_> {
             let size = (58.0 * u).min(side / Self::value_width(value, unit).max(0.01));
             let label = label.map(|text| self.name(text, 21.0, side));
             let gap = 14.0 * u;
+            let height = ih - label.as_ref().map_or(0.0, |(_, f)| gap + f.size * CAP);
+            let size = self.value_size(size, height);
+            let value = &self.cut_value(Figure::plain(value, unit), size, side);
             let block = size * CAP + label.as_ref().map_or(0.0, |(_, f)| gap + f.size * CAP);
             let mut y = PAD + (ih - block) / 2.0;
             if let Some((text, font)) = &label {
@@ -468,6 +471,8 @@ impl Pen<'_> {
             return;
         }
         let size = (44.0 * u).min(iw / Self::value_width(value, unit).max(0.01));
+        let size = self.value_size(size, ih * 0.6);
+        let value = &self.cut_value(Figure::plain(value, unit), size, iw);
         let mut y = PAD + size * CAP;
         self.value(
             self.w / 2.0,
@@ -522,6 +527,7 @@ impl Pen<'_> {
                 .fold(largest, f32::min)
                 .max(24.0 * u);
             let label_gap = 14.0 * u;
+            let size = self.value_size(size, ih - label_font.size * CAP - label_gap);
             let block = label_font.size * CAP + label_gap + size * CAP;
             let top = PAD + (ih - block) / 2.0;
             for (i, item) in items.iter().enumerate() {
@@ -530,7 +536,14 @@ impl Pen<'_> {
                 self.text(center, top + font.size * CAP, Anchor::Middle, font, &label);
                 let fitted = size
                     .min(column / Self::value_width(&item.value, item.unit.as_deref()).max(0.01));
-                let value = ellipsize(&item.value, Font::new(fitted, 700, self.color), column);
+                let fitted = if self.value_size.is_some() {
+                    size
+                } else {
+                    fitted
+                };
+                let figure = Figure::plain(&item.value, item.unit.as_deref());
+                let value = self.cut_value(figure, fitted, column);
+                let value = ellipsize(&value, Font::new(fitted, 700, self.color), column);
                 self.value(
                     center,
                     top + label_font.size * CAP + label_gap + size * CAP,
@@ -563,10 +576,13 @@ impl Pen<'_> {
             let size = (40.0 * u)
                 .min(iw / Self::value_width(&item.value, item.unit.as_deref()).max(0.01))
                 .min((row - font.size * CAP - 14.0 * u) / CAP);
+            let size = self.value_size(size, row - font.size * CAP - 14.0 * u);
             let block = font.size * CAP + 8.0 * u + size * CAP;
             let y = top + (row - block) / 2.0 + font.size * CAP;
             self.text(self.w / 2.0, y, Anchor::Middle, font, &label);
-            let value = ellipsize(&item.value, Font::new(size, 700, self.color), iw);
+            let figure = Figure::plain(&item.value, item.unit.as_deref());
+            let value = self.cut_value(figure, size, iw);
+            let value = ellipsize(&value, Font::new(size, 700, self.color), iw);
             self.value(
                 self.w / 2.0,
                 y + 8.0 * u + size * CAP,
@@ -627,6 +643,9 @@ impl Pen<'_> {
                 iw,
                 17.0 * u,
             );
+            let height = ih - glyph - 20.0 * u - text_font.size * CAP;
+            let size = self.value_size(size, height);
+            let temperature = &self.cut_value(Figure::plain(temperature, None), size, iw);
             let block = glyph + 10.0 * u + size * CAP + 10.0 * u + text_font.size * CAP;
             let mut y = PAD + (ih - block) / 2.0;
             self.weather_glyph(self.w / 2.0, y + glyph / 2.0, glyph, condition);
@@ -664,10 +683,11 @@ impl Pen<'_> {
             (font.size >= 17.0 * u).then_some((detail, font))
         });
         let gap = 10.0 * u;
-        let block = size * CAP
-            + gap
-            + text_font.size * CAP
-            + detail.map_or(0.0, |(_, font)| gap + font.size * CAP);
+        let around =
+            gap + text_font.size * CAP + detail.map_or(0.0, |(_, font)| gap + font.size * CAP);
+        let size = self.value_size(size, ih - around);
+        let temperature = &self.cut_value(Figure::plain(temperature, None), size, room);
+        let block = size * CAP + around;
         let mut y = PAD + (ih - block) / 2.0 + size * CAP;
         self.value(
             left,

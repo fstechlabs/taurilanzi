@@ -1214,12 +1214,7 @@ icon?: string | null;
  *  Home Assistant's own icons for the entity, as images of the asset store, by state:
  *  `""` for any other state and `#20` for values from 20 up, as a battery's.
  */
-icons?: { [key in string]: string }; 
-/**
- *  The font size of its value, 10 to 80. None is as large as it fits, which changes with
- *  the value; a set size stays, and what does not fit is wrapped or cut.
- */
-value_size?: number | null; style: WidgetStyle } | 
+icons?: { [key in string]: string }; style: WidgetStyle } | 
 /**  How a number of Home Assistant went in the last hours. */
 { kind: "hass_graph"; server?: string; entity: string; hours?: number; label?: string; style: WidgetStyle } | 
 /**  Several entities of Home Assistant side by side. */
@@ -1233,9 +1228,7 @@ seconds?: number; style: WidgetStyle } |
 /**  The weather now and, on a wide key, the next days. */
 { kind: "hass_weather"; server?: string; entity: string; forecast?: boolean; style: WidgetStyle } | 
 /**  A template of Home Assistant, worked out by it whenever what it reads changes. */
-{ kind: "hass_template"; server?: string; template: string; label?: string; 
-/**  Same as that of an entity's card. */
-value_size?: number | null; style: WidgetStyle } | 
+{ kind: "hass_template"; server?: string; template: string; label?: string; style: WidgetStyle } | 
 /**
  *  An entity of Home Assistant drawn as what it is: a curtain as open as it is, the dial of
  *  a thermostat, a lamp lit in its color, a plug with what it draws…
@@ -1257,6 +1250,12 @@ export type WidgetStyle = {
 	/**  Seconds, labels, bars and hands that stand out. */
 	accent: Color,
 	font_family: string,
+	/**
+	 *  The font size of the value, 10 to 120 on a key 196 px tall. None is as large as it fits,
+	 *  which changes with the value; a set size stays, and what does not fit is wrapped or cut.
+	 *  Only for widgets whose value has a size of its own.
+	 */
+	value_size?: number | null,
 };
 
 export type WorldClock = {
