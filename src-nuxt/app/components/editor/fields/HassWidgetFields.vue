@@ -40,6 +40,30 @@ const tile = only('hass_tile')
 /** The widget whose icons follow the state of its entity: a card or a tile. */
 const iconic = computed(() => entity.value ?? tile.value)
 
+const FIXED_SIZE = 40
+/** The widget whose value can keep one size: not a picture, which writes none. */
+const sized = computed(() => {
+  const card = entity.value
+  const isPicture = card && !card.attribute && /^(camera|image)\./.test(card.entity)
+  return template.value ?? (isPicture ? null : card)
+})
+const automaticSize = computed({
+  get: () => (sized.value?.value_size ?? null) === null,
+  set: (automatic: boolean) => {
+    if (sized.value) {
+      sized.value.value_size = automatic ? null : FIXED_SIZE
+    }
+  },
+})
+const valueSize = computed({
+  get: () => [sized.value?.value_size ?? FIXED_SIZE],
+  set: ([size]) => {
+    if (sized.value && size !== undefined) {
+      sized.value.value_size = size
+    }
+  },
+})
+
 /** A tile set to another entity starts over with what suits it. */
 function setTileEntity(id: string) {
   const widget = tile.value
@@ -279,6 +303,17 @@ const entityLabel = computed(() => {
         <Input v-model="template.label" maxlength="32" :aria-label="t('widgets.hass.label')" />
       </div>
     </template>
+
+    <div v-if="sized" class="flex flex-col gap-2">
+      <label class="flex items-center justify-between gap-2 text-sm">
+        <span>{{ t('widgets.hass.automaticSize') }} <span class="block text-[11px] text-muted-foreground">{{ automaticSize ? t('widgets.hass.automaticSizeHint') : t('widgets.hass.fixedSizeHint') }}</span></span>
+        <Switch v-model="automaticSize" :aria-label="t('widgets.hass.automaticSize')" />
+      </label>
+      <div v-if="!automaticSize" class="flex items-center gap-3">
+        <Slider v-model="valueSize" :min="10" :max="80" class="flex-1" :aria-label="t('widgets.hass.valueSize')" />
+        <span class="w-10 text-right text-xs tabular-nums">{{ valueSize[0] }}</span>
+      </div>
+    </div>
 
     <p v-if="!hass.connected.value && hass.info.value" class="text-[11px] text-muted-foreground">
       {{ t('actions.hass.notConnected', { status: hassStatusText(hass.info.value) }) }}

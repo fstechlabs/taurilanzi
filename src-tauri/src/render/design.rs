@@ -293,6 +293,8 @@ pub enum WidgetContent {
         /// orange while heating… The style's accent when none.
         tint: Option<Color>,
         icon: Option<ImageData>,
+        /// The size of the value on a key 196 px tall; None is as large as it fits.
+        value_size: Option<f32>,
     },
     /// A value and how it went lately.
     History {

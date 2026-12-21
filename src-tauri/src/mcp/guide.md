@@ -620,10 +620,12 @@ Call any action (`hass_services` lists the fields of `data`):
 ```
 
 Home Assistant widgets (all with `server` and `style`): `hass_entity {entity, attribute: null,
-label, icon: null, icons: {}}` (a card with the state), `hass_graph {entity, hours 1-168, label}`,
+label, icon: null, icons: {}, value_size: null}` (a card with the state), `hass_graph {entity, hours 1-168, label}`,
 `hass_entities {entities: 1-3 {entity, label}}`, `hass_picture {entity, seconds 2-3600}` (cameras,
-images), `hass_weather {entity, forecast}`, `hass_template {template, label}`, `hass_tile`. Several
-sensors on the wide key:
+images), `hass_weather {entity, forecast}`, `hass_template {template, label,
+value_size: null}`, `hass_tile`. `value_size` null writes the value as large as it fits, so its
+size changes with it; 10 to 80 keeps it fixed, and what does not fit is wrapped or cut: give keys
+side by side the same one, small enough for their longest value. Several sensors on the wide key:
 
 ```json key wide
 { "kind": "widget",

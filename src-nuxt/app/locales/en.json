@@ -1878,6 +1878,10 @@
       "forecastHint": "The next days, on the wide key.",
       "template": "Template",
       "templateHint": "A Home Assistant template: it works it out whenever something it reads changes.",
+      "automaticSize": "Automatic value size",
+      "automaticSizeHint": "As large as it fits: it changes with how long the value is.",
+      "fixedSizeHint": "Always the same, whatever the value. What does not fit goes on another line or is cut.",
+      "valueSize": "Value size",
       "drawing": "Drawing",
       "autoDrawing": "Automatic: {drawing}",
       "drawings": {

@@ -24,6 +24,7 @@ pub(super) struct Card<'a> {
     pub(super) level: Option<f32>,
     pub(super) tint: Option<Color>,
     pub(super) icon: Option<&'a ImageData>,
+    pub(super) value_size: Option<f32>,
 }
 
 /// A value as it is drawn: its text, its unit and whether what it shows is on.
@@ -190,7 +191,7 @@ impl Pen<'_> {
         let above = label.as_ref().map_or(0.0, |(_, f)| f.size * CAP + gap);
         let value = |below: f32, pen: &Self| {
             let height = (ih - above - below).max(12.0 * u);
-            pen.figure_size(card.figure, room, height, 70.0 * u)
+            pen.card_figure(card, room, height, 70.0 * u)
         };
         let below = |detail: &Option<(String, Font)>,
                      extra: &Option<(String, Font)>,
@@ -204,7 +205,11 @@ impl Pen<'_> {
         let (mut size, mut lines) = value(below(&detail, &extra, bar), self);
         // Lines are only given up while the value is short of height, not of width.
         let widest = value(0.0, self).0;
-        while size < (36.0 * u).min(widest - 0.5)
+        let cramped = |size: f32, lines: &[String], below: f32| match card.value_size {
+            Some(_) => above + Self::lines_height(size, lines) + below > ih,
+            None => size < (36.0 * u).min(widest - 0.5),
+        };
+        while cramped(size, &lines, below(&detail, &extra, bar))
             && (extra.is_some() || detail.is_some() || bar.is_some())
         {
             if extra.is_some() {
@@ -275,7 +280,7 @@ impl Pen<'_> {
         let footer = name.as_ref().map_or(0.0, |(_, font)| font.size * CAP + gap)
             + bar.map_or(0.0, |(_, height)| height + gap);
         let height = (pad + ih - footer - top).max(12.0 * u);
-        let (size, lines) = self.figure_size(card.figure, iw, height, 80.0 * u);
+        let (size, lines) = self.card_figure(card, iw, height, 80.0 * u);
         if let Some(size) = circle {
             self.icon_circle(card.icon, pad, pad + (header - size) / 2.0, size, tint, off);
         }
@@ -293,6 +298,40 @@ impl Pen<'_> {
         if let Some((level, height)) = bar {
             self.bar(pad, y - height, iw, height, level, tint);
         }
+    }
+
+    /// The size and lines of a card's value: the size set for it, or as large as it fits.
+    fn card_figure(
+        &self,
+        card: &Card,
+        width: f32,
+        height: f32,
+        largest: f32,
+    ) -> (f32, Vec<String>) {
+        match card.value_size {
+            Some(size) => {
+                let size = size * self.unit;
+                (size, Self::fixed_lines(card.figure, size, width, height))
+            }
+            None => self.figure_size(card.figure, width, height, largest),
+        }
+    }
+
+    /// A value at a size that does not change: words too long for one line go on in as many as
+    /// `height` holds, and what is left over is cut.
+    fn fixed_lines(figure: Figure, size: f32, width: f32, height: f32) -> Vec<String> {
+        let font = Font::new(size, 700, Color::WHITE);
+        if figure.unit.is_some() {
+            let unit = Self::value_width("", figure.unit) * size;
+            return vec![ellipsize(figure.value, font, width - unit)];
+        }
+        let mut lines = wrap(figure.value, font, width);
+        let most = (((height / size + 0.3) / (CAP + 0.3)) as usize).max(1);
+        if lines.len() > most {
+            let rest = lines.split_off(most - 1).join(" ");
+            lines.push(rest);
+        }
+        lines.iter().map(|l| ellipsize(l, font, width)).collect()
     }
 
     /// The size and lines of a value in `width` and `height`: one line when it has a unit,

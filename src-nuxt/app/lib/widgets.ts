@@ -97,7 +97,7 @@ export function newWidget(kind: WidgetKind, previous: Widget | null, now = new D
     case 'phrases':
       return { kind, phrases: [t('widgets.defaultPhrases.first'), t('widgets.defaultPhrases.second')], seconds: 10, style }
     case 'hass_entity':
-      return { kind, server: NO_SERVER, entity: '', attribute: null, label: '', icon: null, icons: {}, style }
+      return { kind, server: NO_SERVER, entity: '', attribute: null, label: '', icon: null, icons: {}, value_size: null, style }
     case 'hass_graph':
       return { kind, server: NO_SERVER, entity: '', hours: 24, label: '', style }
     case 'hass_entities':
@@ -107,7 +107,7 @@ export function newWidget(kind: WidgetKind, previous: Widget | null, now = new D
     case 'hass_weather':
       return { kind, server: NO_SERVER, entity: '', forecast: true, style }
     case 'hass_template':
-      return { kind, server: NO_SERVER, template: '', label: '', style }
+      return { kind, server: NO_SERVER, template: '', label: '', value_size: null, style }
     case 'hass_tile':
       return { kind, server: NO_SERVER, entity: '', label: '', drawing: 'auto', extra: null, min: null, max: null, hours: 24, icon: null, icons: {}, style }
     case 'calendar':

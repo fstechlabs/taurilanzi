@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 
+use super::appearance::TEXT_SIZE;
 use super::asset_lookup::Assets;
 use super::problem::{Problem, at_most, fail, within_range};
 use crate::config::widgets::{HassItem, Metric, Period, Widget, WorldClock};
@@ -40,6 +41,9 @@ pub(super) fn answers_presses(widget: &Widget) -> bool {
 pub(super) fn check_widget(widget: &Widget, assets: &impl Assets) -> Result<(), Problem> {
     if widget.style().font_family.trim().is_empty() {
         return fail("style.font_family cannot be empty");
+    }
+    if let Some(size) = widget.value_size() {
+        within_range("value_size", size, TEXT_SIZE)?;
     }
     match widget {
         Widget::DigitalClock { zone, label, .. } | Widget::AnalogClock { zone, label, .. } => {
@@ -340,6 +344,20 @@ mod tests {
         };
         assert!(ok(picture(2)) && ok(picture(3600)));
         assert!(!ok(picture(1)) && !ok(picture(3601)));
+        for kind in ["hass_entity", "hass_template"] {
+            let sized = |size: Value| {
+                widget(
+                    kind,
+                    json!({ "entity": "sensor.a", "template": "{{ 1 }}", "value_size": size }),
+                )
+            };
+            assert!(ok(sized(Value::Null)) && ok(sized(json!(10))) && ok(sized(json!(80))));
+            assert!(!ok(sized(json!(9))));
+            assert_eq!(
+                message(&sized(json!(81)), &assets),
+                "value_size must be 10 to 80, got 81"
+            );
+        }
         let tile = |hours: u32| widget("hass_tile", json!({ "entity": "light.a", "hours": hours }));
         assert!(ok(tile(24)) && !ok(tile(200)));
     }

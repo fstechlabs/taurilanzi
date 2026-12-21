@@ -1878,6 +1878,10 @@
       "forecastHint": "Los próximos días, en la tecla ancha.",
       "template": "Plantilla",
       "templateHint": "Una plantilla de Home Assistant: la calcula él cada vez que cambia algo de lo que lee.",
+      "automaticSize": "Tamaño del valor automático",
+      "automaticSizeHint": "Lo más grande que quepa: cambia según lo largo que sea el valor.",
+      "fixedSizeHint": "Siempre el mismo, sea cual sea el valor. Lo que no quepa pasa a otra línea o se corta.",
+      "valueSize": "Tamaño del valor",
       "drawing": "Dibujo",
       "autoDrawing": "Automático: {drawing}",
       "drawings": {

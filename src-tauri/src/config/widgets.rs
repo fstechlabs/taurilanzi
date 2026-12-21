@@ -132,6 +132,10 @@ pub enum Widget {
         /// `""` for any other state and `#20` for values from 20 up, as a battery's.
         #[serde(default)]
         icons: BTreeMap<String, String>,
+        /// The font size of its value, 10 to 80. None is as large as it fits, which changes with
+        /// the value; a set size stays, and what does not fit is wrapped or cut.
+        #[serde(default)]
+        value_size: Option<f32>,
         style: WidgetStyle,
     },
     /// How a number of Home Assistant went in the last hours.
@@ -179,6 +183,9 @@ pub enum Widget {
         template: String,
         #[serde(default)]
         label: String,
+        /// Same as that of an entity's card.
+        #[serde(default)]
+        value_size: Option<f32>,
         style: WidgetStyle,
     },
     /// An entity of Home Assistant drawn as what it is: a curtain as open as it is, the dial of
@@ -329,6 +336,16 @@ fn yes() -> bool {
 }
 
 impl Widget {
+    /// The size its value is always written at, when it does not follow the room there is.
+    pub fn value_size(&self) -> Option<f32> {
+        match self {
+            Self::HassEntity { value_size, .. } | Self::HassTemplate { value_size, .. } => {
+                *value_size
+            }
+            _ => None,
+        }
+    }
+
     pub fn style(&self) -> &WidgetStyle {
         match self {
             Self::DigitalClock { style, .. }

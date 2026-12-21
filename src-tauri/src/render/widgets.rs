@@ -143,6 +143,7 @@ pub fn write(svg: &mut String, view: &WidgetView, w: f32, h: f32) {
             on,
             tint,
             icon,
+            value_size,
         } => pen.entity(&Card {
             label: label.as_deref(),
             figure: Figure {
@@ -155,6 +156,7 @@ pub fn write(svg: &mut String, view: &WidgetView, w: f32, h: f32) {
             level: *level,
             tint: *tint,
             icon: icon.as_ref(),
+            value_size: *value_size,
         }),
         WidgetContent::History {
             label,
@@ -2212,6 +2214,7 @@ mod tests {
                 on: Some(true),
                 tint: None,
                 icon: Some(icon()),
+                value_size: None,
             },
             WidgetContent::Entity {
                 label: Some("Luz del techo".into()),
@@ -2223,6 +2226,7 @@ mod tests {
                 on: Some(true),
                 tint: None,
                 icon: None,
+                value_size: None,
             },
             WidgetContent::Entity {
                 label: Some("Puerta del garaje".into()),
@@ -2234,6 +2238,7 @@ mod tests {
                 on: Some(false),
                 tint: None,
                 icon: Some(icon()),
+                value_size: None,
             },
             WidgetContent::Entity {
                 label: None,
@@ -2245,6 +2250,7 @@ mod tests {
                 on: None,
                 tint: None,
                 icon: None,
+                value_size: None,
             },
             WidgetContent::History {
                 label: Some("Consumo".into()),
@@ -2598,6 +2604,91 @@ mod tests {
                 assert!(png.is_ok(), "{content:?} at {size:?}: {png:?}\n{svg}");
             }
         }
+    }
+
+    /// The lines of a card's value, as `(baseline, font size, text)`.
+    fn value_lines(
+        value: &str,
+        unit: Option<&str>,
+        value_size: Option<f32>,
+        size: (u32, u32),
+    ) -> Vec<(String, String, String)> {
+        let design = KeyDesign {
+            layers: vec![Layer::Widget {
+                view: WidgetView {
+                    color: Color::WHITE,
+                    accent: Color::WHITE,
+                    font_family: "Inter".into(),
+                    content: WidgetContent::Entity {
+                        label: Some("CPU".into()),
+                        value: value.into(),
+                        unit: unit.map(Into::into),
+                        detail: None,
+                        extra: None,
+                        level: None,
+                        on: None,
+                        tint: None,
+                        icon: None,
+                        value_size,
+                    },
+                },
+            }],
+            ..KeyDesign::solid(Color::BLACK)
+        };
+        let svg = svg::build(&design, size);
+        let attribute = |text: &str, name: &str| {
+            let from = text.split(&format!(r#" {name}=""#)).nth(1).unwrap();
+            from.split('"').next().unwrap().to_owned()
+        };
+        svg.split("<text")
+            .skip(1)
+            .filter(|text| attribute(text, "font-weight") == "700")
+            .map(|text| {
+                let content = text.split('>').nth(1).unwrap().split('<').next().unwrap();
+                (
+                    attribute(text, "y"),
+                    attribute(text, "font-size"),
+                    content.to_owned(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_fixed_size_keeps_values_of_any_length_as_tall_and_on_the_same_line() {
+        for size in [(452, 196), (196, 196)] {
+            let place = |value: &str, unit, value_size| {
+                let lines = value_lines(value, unit, value_size, size);
+                assert_eq!(lines.len(), 1, "{value} at {size:?}: {lines:?}");
+                assert_eq!(lines[0].2, value, "nothing is cut");
+                (lines[0].0.clone(), lines[0].1.clone())
+            };
+            let first = place("0,1 %", None, Some(38.0));
+            assert_eq!(first.1, "38");
+            for value in ["80,3 %", "100,0 %", "—"] {
+                assert_eq!(place(value, None, Some(38.0)), first, "{value} at {size:?}");
+            }
+            assert_eq!(place("80,3", Some("%"), Some(38.0)), first);
+        }
+        let automatic = |value: &str| value_lines(value, None, None, (196, 196))[0].1.clone();
+        assert_ne!(automatic("0,1 %"), automatic("100,0 %"));
+    }
+
+    #[test]
+    fn what_does_not_fit_a_fixed_size_is_wrapped_or_cut_but_never_shrunk() {
+        let lines = |value: &str, unit, size| value_lines(value, unit, Some(size), (196, 196));
+        let texts = |lines: &[(String, String, String)]| {
+            lines.iter().map(|l| l.2.clone()).collect::<Vec<_>>()
+        };
+        let wrapped = lines("OK 48 °C", None, 38.0);
+        assert_eq!(texts(&wrapped), ["OK 48", "°C"]);
+        assert!(wrapped.iter().all(|l| l.1 == "38"), "{wrapped:?}");
+
+        let cut = lines("100,0 %", None, 80.0);
+        assert_eq!(cut.len(), 1, "one line is all the height holds");
+        assert!(cut[0].2.ends_with('…') && cut[0].1 == "80", "{cut:?}");
+        let with_unit = lines("1234,5", Some("kWh"), 70.0);
+        assert!(with_unit[0].2.ends_with('…') && with_unit[0].1 == "70");
     }
 
     fn series(points: &[Option<f32>], area: bool) -> String {
