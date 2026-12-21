@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use super::error::{ErrorKind, IpcError};
 use crate::config::KnownPlugin;
 use crate::engine::EngineHandle;
+use crate::plugin_desktop;
 use crate::plugins::{CatalogPlugin, PluginCatalog, Plugins};
 
 type Result<T> = std::result::Result<T, IpcError>;
@@ -133,6 +134,34 @@ pub async fn restart_plugin(state: PluginState<'_>, id: String) -> Result<()> {
     tauri::async_runtime::spawn_blocking(move || plugins.restart(&id))
         .await
         .map_err(|err| IpcError::new(ErrorKind::Failed, err.to_string()))
+}
+
+/// Shows the settings page of a plugin's action in a window over the main one, or moves the one
+/// open to it. Only pages the plugin host serves open there.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_plugin_inspector(
+    app: AppHandle,
+    state: PluginState<'_>,
+    url: String,
+    title: String,
+    stream_deck: bool,
+) -> Result<()> {
+    let port = plugins(&state)?.port();
+    let page = plugin_desktop::inspector_page(&url, port)
+        .ok_or_else(|| IpcError::new(ErrorKind::Invalid, tr!("plugins.inspector.notAPage")))?;
+    plugin_desktop::open_inspector(&app, page, &title, stream_deck).map_err(|err| {
+        IpcError::new(
+            ErrorKind::Failed,
+            trf!("plugins.inspector.open", reason = err).to_string(),
+        )
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn close_plugin_inspector(app: AppHandle) {
+    plugin_desktop::close_inspector(&app);
 }
 
 /// Opens the app's plugin folder in the file manager.

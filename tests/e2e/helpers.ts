@@ -26,6 +26,26 @@ export async function engine<T>(command: string, args: Record<string, unknown> =
   ) as T
 }
 
+/** The window a plugin's settings page opens in, over the app's. */
+const INSPECTOR = 'inspector'
+const MAIN = 'main'
+
+export async function inspectorOpen() {
+  return (await browser.getWindowHandles()).includes(INSPECTOR)
+}
+
+/** Runs `check` in the window of a plugin's settings, once it is open, and comes back. */
+export async function inInspector<T>(check: () => Promise<T>): Promise<T> {
+  await browser.waitUntil(inspectorOpen, { timeoutMsg: 'the settings window did not open' })
+  await browser.switchToWindow(INSPECTOR)
+  try {
+    return await check()
+  }
+  finally {
+    await browser.switchToWindow(MAIN)
+  }
+}
+
 export async function state() {
   return await engine<Snapshot>('get_state')
 }

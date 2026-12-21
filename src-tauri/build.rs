@@ -55,6 +55,8 @@ const COMMANDS: &[&str] = &[
     "reload_plugins",
     "restart_plugin",
     "show_plugins_folder",
+    "open_plugin_inspector",
+    "close_plugin_inspector",
     "store_plugins",
     "install_store_plugin",
     "update_offer",

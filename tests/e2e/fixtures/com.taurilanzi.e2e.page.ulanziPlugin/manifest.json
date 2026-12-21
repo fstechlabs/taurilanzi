@@ -1,0 +1,29 @@
+{
+  "UUID": "com.taurilanzi.e2e.page",
+  "Name": "Shared page",
+  "Author": "Taurilanzi",
+  "Description": "Plugin for the end-to-end tests: its main page and its inspector share what they store in the browser, as Ulanzi Studio lets them.",
+  "Version": "1.0.0",
+  "Icon": "images/icon.svg",
+  "Category": "Tests",
+  "URL": "https://example.com/taurilanzi-e2e",
+  "CodePath": "main.html",
+  "Type": "JavaScript",
+  "Actions": [
+    {
+      "UUID": "com.taurilanzi.e2e.page.read",
+      "Name": "Read",
+      "Tooltip": "Shows what the main page stored",
+      "Icon": "images/icon.svg",
+      "PropertyInspectorPath": "inspector.html",
+      "States": [
+        {
+          "Image": "images/icon.svg"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ]
+    }
+  ]
+}

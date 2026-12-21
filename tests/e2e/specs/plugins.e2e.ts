@@ -8,6 +8,8 @@ import {
   clickOn,
   engine,
   homePage,
+  inInspector,
+  inspectorOpen,
   menuItem,
   node,
   saved,
@@ -85,15 +87,15 @@ describe('plugins made for Ulanzi Studio', () => {
     await details.waitForExist({ reverse: true })
   })
 
-  it('offers its actions as types of key and opens the inspector when one is chosen', async () => {
+  it('offers its actions as types of key and opens the inspector in its window when one is chosen', async () => {
     await clickOn(node(homePage(await state()).name).$(`button[aria-label="Tecla ${index + 1}"]`))
     await $('[data-change-type]').click()
     await $(`[data-section="plugin:${PLUGIN}"]`).click()
     await expect($(`[data-entry="plugin:${PLUGIN}.dial"]`)).toHaveAttribute('aria-disabled', 'true')
     await shot('plugin-catalog')
     await $(`[data-entry="plugin:${COUNT}"]`).click()
-    await expect($('[data-action-dialog]')).toBeDisplayed()
-    await expect($('[data-plugin-inspector]')).toBeDisplayed()
+    await browser.waitUntil(inspectorOpen, { timeoutMsg: 'the settings window did not open' })
+    await expect($('[data-action-dialog]')).not.toBeExisting()
     await saved()
     expect(await storedAction(index)).toMatchObject({ type: 'plugin', action: COUNT })
     expect(homePage(await state()).keys[index]!.kind).toBe('action')
@@ -104,12 +106,13 @@ describe('plugins made for Ulanzi Studio', () => {
     await until(async () => ((await storedAction(index))?.settings as { pong?: string })?.pong === 'eco: hola', 'the inspector did not finish')
     expect((await storedAction(index))?.settings).toMatchObject({ inspector: 'conectado', echo: 'eco: hola', pong: 'eco: hola' })
     expect(received.at(-1)).toEqual({ body: 'hola', test: 'si' })
-    await shot('plugin-inspector')
+    await inInspector(async () => {
+      await expect($('#answer')).toHaveText('eco: hola')
+      await shot('plugin-inspector')
+    })
   })
 
   it('sends presses to the plugin and draws what it answers', async () => {
-    await button('Hecho').click()
-    await $('[data-action-dialog]').waitForExist({ reverse: true })
     const before = await keyImage(index)
     for (let press = 1; press <= 3; press++) {
       await button('Probar tecla').waitForEnabled()
@@ -141,5 +144,6 @@ describe('plugins made for Ulanzi Studio', () => {
     await $(`[data-plugin="${PLUGIN}"]`).waitForExist({ reverse: true })
     expect((await catalog()).plugins.some(p => p.id === PLUGIN)).toBe(false)
     await expect($('[data-key-type-name]')).toHaveText('Acción de un plugin no instalado')
+    await browser.waitUntil(async () => !(await inspectorOpen()), { timeoutMsg: 'the settings window outlived its plugin' })
   })
 })
