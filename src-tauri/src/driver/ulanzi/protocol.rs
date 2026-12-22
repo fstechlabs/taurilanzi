@@ -1,3 +1,5 @@
+use crate::driver::DialInput;
+
 pub const REPORT_SIZE: usize = 1024;
 pub const HEADER_SIZE: usize = 8;
 const MAGIC: [u8; 2] = [0x7c, 0x7c];
@@ -64,6 +66,44 @@ pub fn decode(report: &[u8]) -> Option<Inbound> {
         command,
         payload: report[HEADER_SIZE..end].to_vec(),
     })
+}
+
+/// What an input message says: payload byte 1 is the control, byte 2 its type and byte 3 its
+/// value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Input {
+    /// A key or a button: 1 down, 0 up.
+    Key {
+        index: u8,
+        pressed: bool,
+    },
+    Dial {
+        index: u8,
+        input: DialInput,
+    },
+}
+
+const DIAL_INPUT: u8 = 2;
+
+/// `None` for values not known for sure: turns while a dial is held, which sources disagree on.
+pub fn decode_input(payload: &[u8]) -> Option<Input> {
+    let [_, index, kind, value, ..] = *payload else {
+        return None;
+    };
+    if kind != DIAL_INPUT {
+        return Some(Input::Key {
+            index,
+            pressed: value == 1,
+        });
+    }
+    let input = match value {
+        0 => DialInput::Release,
+        1 => DialInput::Press,
+        2 => DialInput::Turn { steps: -1 },
+        3 => DialInput::Turn { steps: 1 },
+        _ => return None,
+    };
+    Some(Input::Dial { index, input })
 }
 
 #[cfg(test)]

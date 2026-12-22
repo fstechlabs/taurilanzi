@@ -1,5 +1,5 @@
 import type { Direction } from '~/lib/key-grid'
-import { D200_LAYOUT, neighbourKey } from '~/lib/key-grid'
+import { D200_LAYOUT, layoutOf, neighbourKey } from '~/lib/key-grid'
 
 /** A key of a page: what the inspector edits. */
 export interface KeyRef { page: string, index: number }
@@ -16,7 +16,7 @@ const keyRequest = shallowRef<KeyRef & { open: 'setup' | 'type' } | null>(null)
 
 /** What the user is looking at and editing, shared by the canvas, the sidebar and the inspector. */
 export function useWorkspace() {
-  const { snapshot } = useEngine()
+  const { snapshot, model } = useEngine()
 
   const pages = computed(() => snapshot.value?.pages ?? [])
   const current = computed(() => snapshot.value?.path.at(-1) ?? null)
@@ -45,7 +45,7 @@ export function useWorkspace() {
       return
     }
     const remembered = arrowColumn?.page === from.page && arrowColumn.index === from.index ? arrowColumn.column : undefined
-    const next = neighbourKey(D200_LAYOUT, from.index, direction, remembered)
+    const next = neighbourKey(model.value ? layoutOf(model.value) : D200_LAYOUT, from.index, direction, remembered)
     if (!next) {
       return
     }

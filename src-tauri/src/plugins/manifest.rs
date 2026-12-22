@@ -420,6 +420,14 @@ impl ActionManifest {
                 .any(|c| c.eq_ignore_ascii_case("keypad"))
     }
 
+    /// Whether the action can go on a dial: Stream Deck's and Ulanzi's `Encoder`, Stream Dock's
+    /// `Knob`.
+    pub fn supports_dials(&self) -> bool {
+        self.controllers
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("encoder") || c.eq_ignore_ascii_case("knob"))
+    }
+
     /// Whether the action can go on a dock of this model, as the `Devices` list says.
     pub fn supports_device(&self, model: &str) -> bool {
         let excluded = self

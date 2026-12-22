@@ -1,5 +1,7 @@
 import { commands } from '~/ipc/bindings'
 import { findAction, inspectorUrl } from '~/lib/actions/plugins'
+import { isDial, keyName } from '~/lib/dock'
+import { reasonOf } from '~/lib/errors'
 import { t } from '~/lib/i18n'
 import type { Action } from '~/types/engine'
 
@@ -14,6 +16,7 @@ const shown = ref<string | null>(null)
 export function usePluginInspector() {
   const { catalog } = usePlugins()
   const { show } = useToasts()
+  const { model, snapshot } = useEngine()
 
   /** Whether the action is set up in a page of its plugin. */
   function hasPage(action: Action) {
@@ -26,7 +29,13 @@ export function usePluginInspector() {
       return
     }
     const found = findAction(catalog.value, action.action)
-    const url = found && inspectorUrl(catalog.value, found.plugin, found.action, index, action.id, action.settings)
+    const at = {
+      key: keyName(model.value, index),
+      model: model.value?.plugins.ulanzi_models[0] ?? model.value?.name ?? 'D200',
+      device: snapshot.value?.device_id ?? '',
+      dial: isDial(model.value, index),
+    }
+    const url = found && inspectorUrl(catalog.value, found.plugin, found.action, at, action.id, action.settings)
     if (!found || !url) {
       return
     }
@@ -38,7 +47,7 @@ export function usePluginInspector() {
       shown.value = action.id
     }
     catch (err) {
-      show(t('actions.pluginInspector.openFailed'), err instanceof Error ? err.message : String(err))
+      show(t('actions.pluginInspector.openFailed'), reasonOf(err))
     }
   }
 
