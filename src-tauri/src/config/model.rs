@@ -612,6 +612,7 @@ mod tests {
             color: Color::WHITE,
             accent: Color::BLACK,
             font_family: "Inter".into(),
+            value_size: None,
         };
         let mut appearance = Appearance {
             background: Background::Solid {

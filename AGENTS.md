@@ -247,6 +247,11 @@ Commits, versions and releases:
   Ulanzi Studio bundles (their native modules are built for it), from python-build-standalone,
   with the packages Ulanzi's carries (`websockets`): pinned in `scripts/python-runtime.json`,
   fetched and trimmed by `scripts/fetch-python.ts`. Never a Python installed on the computer.
+- Every page of a plugin is the top page of its own window, never framed in the app's: browsers
+  keep apart what a framed page stores (IndexedDB, localStorage), and plugins share those between
+  their main page and their inspectors. Property inspectors open in one window over the app's
+  (`plugin_desktop.rs`): its child on Windows and Linux, a panel that floats while the app is in
+  front on macOS, where AppKit drags child windows in jerks.
 - Plugins of Mirabox's Stream Dock (`.sdPlugin` folders) speak Elgato's Stream Deck protocol,
   which Elgato's own plugins will share: the folder's ending picks the protocol
   (`src/plugins/elgato/`), and the hub turns the engine's messages, always in Ulanzi's shape,

@@ -290,6 +290,11 @@ pub struct WidgetStyle {
     /// Seconds, labels, bars and hands that stand out.
     pub accent: Color,
     pub font_family: String,
+    /// The font size of the value, 10 to 120 on a key 196 px tall. None is as large as it fits,
+    /// which changes with the value; a set size stays, and what does not fit is wrapped or cut.
+    /// Only for widgets whose value has a size of its own.
+    #[serde(default)]
+    pub value_size: Option<f32>,
 }
 
 /// What a digital clock shows under the time.
@@ -329,6 +334,39 @@ fn yes() -> bool {
 }
 
 impl Widget {
+    /// Whether it writes a value as large as it fits, which its style can keep at one size.
+    pub fn sizes_its_value(&self) -> bool {
+        match self {
+            Self::DigitalClock { .. }
+            | Self::SystemMonitor { .. }
+            | Self::Network { .. }
+            | Self::Countdown { .. }
+            | Self::WorldClocks { .. }
+            | Self::Timer { .. }
+            | Self::Battery { .. }
+            | Self::Latency { .. }
+            | Self::Moon { .. }
+            | Self::Stopwatch { .. }
+            | Self::Counter { .. }
+            | Self::WordClock { .. }
+            | Self::Phrases { .. }
+            | Self::HassEntity { .. }
+            | Self::HassGraph { .. }
+            | Self::HassEntities { .. }
+            | Self::HassWeather { .. }
+            | Self::HassTemplate { .. }
+            | Self::HassTile { .. } => true,
+            Self::AnalogClock { .. }
+            | Self::Calendar { .. }
+            | Self::NowPlaying { .. }
+            | Self::Temperatures { .. }
+            | Self::TopProcesses { .. }
+            | Self::Volume { .. }
+            | Self::Progress { .. }
+            | Self::HassPicture { .. } => false,
+        }
+    }
+
     pub fn style(&self) -> &WidgetStyle {
         match self {
             Self::DigitalClock { style, .. }
@@ -397,6 +435,7 @@ mod tests {
             color: Color::WHITE,
             accent: Color::rgb(255, 102, 0),
             font_family: "Inter".into(),
+            value_size: None,
         }
     }
 

@@ -83,7 +83,7 @@ describe('Home Assistant', () => {
 
   before(async () => {
     await hass.start()
-    keys = await emptyKeys(4)
+    keys = await emptyKeys(5)
   })
 
   after(async () => {
@@ -173,5 +173,24 @@ describe('Home Assistant', () => {
     expect(key.actions).toEqual([{ type: 'home_assistant', server, command: { kind: 'switch', entity: 'switch.enchufe', mode: 'toggle' } }])
     expect(key.appearance.layers.some(l => l.type === 'widget')).toBe(false)
     expect(key.second_state).toBeNull()
+  })
+
+  it('keeps the value of a template at the size set for it, or as large as it fits', async () => {
+    await newKeyOf(keys[4]!, 'widget:hass_template')
+    expect((await widgetOf(keys[4]!, 'hass_template')).style.value_size ?? null).toBeNull()
+    const automatic = $('button[role="switch"][aria-label="Tamaño del valor automático"]')
+    await automatic.scrollIntoView({ block: 'center' })
+    await expect(automatic).toHaveAttribute('data-state', 'checked')
+    await expect($('[aria-label="Tamaño del valor"]')).not.toBeExisting()
+
+    await clickOn(automatic)
+    await until(async () => (await widgetOf(keys[4]!, 'hass_template')).style.value_size === 40, 'the size was not set')
+    await expect($('[aria-label="Tamaño del valor"]')).toBeDisplayed()
+    await shot('hass-value-size')
+
+    await clickOn(automatic)
+    await until(async () => (await widgetOf(keys[4]!, 'hass_template')).style.value_size === null, 'the size is still set')
+    await expect($('[aria-label="Tamaño del valor"]')).not.toBeExisting()
+    await saved()
   })
 })

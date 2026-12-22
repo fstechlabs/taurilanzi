@@ -152,6 +152,12 @@ export const commands = {
 	/**  Opens the app's plugin folder in the file manager. */
 	showPluginsFolder: () => typedError<null, IpcError>(__TAURI_INVOKE("show_plugins_folder")),
 	/**
+	 *  Shows the settings page of a plugin's action in a window over the main one, or moves the one
+	 *  open to it. Only pages the plugin host serves open there.
+	 */
+	openPluginInspector: (url: string, title: string, streamDeck: boolean) => typedError<null, IpcError>(__TAURI_INVOKE("open_plugin_inspector", { url, title, streamDeck })),
+	closePluginInspector: () => __TAURI_INVOKE<void>("close_plugin_inspector"),
+	/**
 	 *  The plugins of the stores that run here. Read again after a while, or at once with
 	 *  `refresh`.
 	 */
@@ -1434,6 +1440,12 @@ export type WidgetStyle = {
 	/**  Seconds, labels, bars and hands that stand out. */
 	accent: Color,
 	font_family: string,
+	/**
+	 *  The font size of the value, 10 to 120 on a key 196 px tall. None is as large as it fits,
+	 *  which changes with the value; a set size stays, and what does not fit is wrapped or cut.
+	 *  Only for widgets whose value has a size of its own.
+	 */
+	value_size?: number | null,
 };
 
 export type WorldClock = {

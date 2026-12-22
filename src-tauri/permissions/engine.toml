@@ -66,6 +66,8 @@ permissions = [
   "allow-reload-plugins",
   "allow-restart-plugin",
   "allow-show-plugins-folder",
+  "allow-open-plugin-inspector",
+  "allow-close-plugin-inspector",
   "allow-store-plugins",
   "allow-install-store-plugin",
   "allow-update-offer",

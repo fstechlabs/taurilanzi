@@ -100,6 +100,7 @@ fn style() -> WidgetStyle {
         color: Color::WHITE,
         accent: Color::rgb(56, 189, 248),
         font_family: "Inter".into(),
+        value_size: None,
     }
 }
 
@@ -763,6 +764,7 @@ fn hass_check() {
                     color: Color::WHITE,
                     accent: Color::rgb(56, 189, 248),
                     font_family: "Inter".into(),
+                    value_size: None,
                     content,
                 },
             }],

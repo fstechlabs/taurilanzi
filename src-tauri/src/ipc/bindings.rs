@@ -75,6 +75,8 @@ pub fn builder() -> tauri_specta::Builder<Wry> {
             plugins::reload_plugins,
             plugins::restart_plugin,
             plugins::show_plugins_folder,
+            plugins::open_plugin_inspector,
+            plugins::close_plugin_inspector,
             plugins::store_plugins,
             plugins::install_store_plugin,
             updates::update_offer,

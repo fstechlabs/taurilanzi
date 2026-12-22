@@ -995,7 +995,9 @@
       "notRunning": "El plugin no está en marcha ahora mismo: puede que sus ajustes no carguen hasta que arranque.",
       "noSettings": "Esta acción no tiene ajustes: el plugin la maneja por su cuenta.",
       "settingsOf": "Ajustes de {name}",
-      "website": "Página de {name}"
+      "website": "Página de {name}",
+      "open": "Abrir ajustes",
+      "openFailed": "No se pudieron abrir los ajustes del plugin"
     },
     "sound": {
       "modes": {
@@ -1959,7 +1961,11 @@
       "style": "Estilo",
       "font": "Fuente",
       "textColor": "Color del texto",
-      "accentColor": "Color de acento"
+      "accentColor": "Color de acento",
+      "automaticSize": "Tamaño del valor automático",
+      "automaticSizeHint": "Lo más grande que quepa: cambia según lo largo que sea el valor.",
+      "fixedSizeHint": "Siempre el mismo, sea cual sea el valor. Lo que no quepa pasa a otra línea o se corta.",
+      "valueSize": "Tamaño del valor"
     },
     "hass": {
       "labelPlaceholder": "El nombre de la entidad",

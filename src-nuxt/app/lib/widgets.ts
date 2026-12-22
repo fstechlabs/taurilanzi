@@ -55,6 +55,26 @@ const DEFAULT_STYLE: WidgetStyle = {
   color: { r: 255, g: 255, b: 255 },
   accent: { r: 56, g: 189, b: 248 },
   font_family: 'Inter',
+  value_size: null,
+}
+
+/** The widgets that write their value as large as it fits, which can keep one size instead. The
+ * engine refuses a size on the others. */
+const SIZED_KINDS: WidgetKind[] = [
+  'digital_clock', 'system_monitor', 'network', 'countdown', 'world_clocks', 'timer', 'battery', 'latency',
+  'moon', 'stopwatch', 'counter', 'word_clock', 'phrases',
+  'hass_tile', 'hass_entity', 'hass_graph', 'hass_entities', 'hass_weather', 'hass_template',
+]
+
+/** Whether setting the size of its value changes anything as `widget` is set up. */
+export function sizesValue(widget: Widget): boolean {
+  if (widget.kind === 'system_monitor') {
+    return widget.metrics.length === 1
+  }
+  if (widget.kind === 'hass_entity') {
+    return Boolean(widget.attribute) || !/^(camera|image)\./.test(widget.entity)
+  }
+  return SIZED_KINDS.includes(widget.kind)
 }
 
 /** `date` as the `YYYY-MM-DDTHH:MM` of a datetime-local field, in local time. */
@@ -67,6 +87,9 @@ export function localDateTime(date: Date): string {
 export function newWidget(kind: WidgetKind, previous: Widget | null, now = new Date()): Widget {
   // A JSON copy: `previous` comes from the reactive draft, whose proxies structuredClone rejects.
   const style = JSON.parse(JSON.stringify(previous?.style ?? DEFAULT_STYLE)) as WidgetStyle
+  if (style.value_size && !SIZED_KINDS.includes(kind)) {
+    style.value_size = null
+  }
   switch (kind) {
     case 'digital_clock':
       return { kind, seconds: false, hour12: false, second_line: 'weekday_date', zone: null, label: '', style }

@@ -64,10 +64,23 @@ const otherPages = computed(() => pages.value.filter(p => p.id !== props.target?
 const profiles = computed(() => snapshot.value?.profiles ?? [])
 const configuringType = ref(false)
 const choosingType = ref(false)
+const inspector = usePluginInspector()
 watch(() => props.target && `${props.target.page}:${props.target.index}`, () => {
   configuringType.value = false
   choosingType.value = false
+  inspector.close()
 })
+// The window of a plugin's settings goes with its action, as Ulanzi Studio's panel does, and with
+// its plugin.
+watch(() => {
+  const main = draft.value?.main
+  return Boolean(inspector.shown.value && (main?.type !== 'plugin' || main.id !== inspector.shown.value || !inspector.hasPage(main)))
+}, (gone) => {
+  if (gone) {
+    inspector.close()
+  }
+})
+onBeforeUnmount(() => inspector.close())
 watch(keyRequest, (request) => {
   if (!request || request.page !== props.target?.page || request.index !== props.target.index) {
     return

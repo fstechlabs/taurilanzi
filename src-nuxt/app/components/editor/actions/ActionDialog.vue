@@ -2,6 +2,7 @@
 import type { DeepReadonly } from 'vue'
 import { actionsError } from '~/composables/useKeyEditor'
 import { entryFor } from '~/lib/actions/catalog'
+import { KEY_TARGET } from '~/lib/actions/key-draft'
 import type { Action, Page } from '~/types/engine'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -20,10 +21,21 @@ const entry = computed(() => entryFor(action.value))
 const servers = computed(() => (snapshot.value?.integrations ?? []).map(server => server.id))
 const problem = computed(() => actionsError([action.value], servers.value))
 const name = computed(() => entry.value?.name ?? (action.value.type === 'plugin' ? t('actions.list.unknownPlugin') : action.value.type))
+
+const inspector = usePluginInspector()
+const target = inject(KEY_TARGET, null)
+/** Plugins that bring a page of settings show it in its window instead of this dialog. */
+const windowed = computed(() => inspector.hasPage(action.value))
+watch([open, windowed], ([shown, inWindow]) => {
+  if (shown && inWindow) {
+    inspector.open(action.value, target?.value?.index ?? 0)
+    open.value = false
+  }
+}, { immediate: true })
 </script>
 
 <template>
-  <Dialog v-model:open="open">
+  <Dialog :open="open && !windowed" @update:open="open = $event">
     <DialogContent class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl" data-action-dialog>
       <DialogHeader class="border-b px-5 pt-5 pb-4">
         <DialogTitle>{{ name }}</DialogTitle>

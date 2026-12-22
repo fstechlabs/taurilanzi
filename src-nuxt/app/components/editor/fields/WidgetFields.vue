@@ -5,7 +5,7 @@ import { widgetsOf } from '~/composables/useKeyEditor'
 import type { ClockLine, Metric, Period, Widget } from '~/types/engine'
 import { fromHex, toHex } from '~/lib/color'
 import type { WidgetKind } from '~/lib/widgets'
-import { HASS_WIDGET_KINDS, METRICS, PERIODS, PRESSED_KINDS, WIDGET_KINDS, WORLD_CLOCKS_MAX, newWidget, nextKind, widgetLabel, zoneCity } from '~/lib/widgets'
+import { HASS_WIDGET_KINDS, METRICS, PERIODS, PRESSED_KINDS, WIDGET_KINDS, WORLD_CLOCKS_MAX, newWidget, nextKind, sizesValue, widgetLabel, zoneCity } from '~/lib/widgets'
 import { os } from '~/lib/os'
 
 const draft = defineModel<StateDraft>({ required: true })
@@ -120,6 +120,24 @@ function setStep(value: string | number) {
     counter.value.step = Math.max(-1000, Math.min(1000, step))
   }
 }
+
+const FIXED_SIZE = 40
+const automaticSize = computed({
+  get: () => (current.value?.style.value_size ?? null) === null,
+  set: (automatic: boolean) => {
+    if (current.value) {
+      current.value.style.value_size = automatic ? null : FIXED_SIZE
+    }
+  },
+})
+const valueSize = computed({
+  get: () => [current.value?.style.value_size ?? FIXED_SIZE],
+  set: ([size]) => {
+    if (current.value && size !== undefined) {
+      current.value.style.value_size = size
+    }
+  },
+})
 
 /** One phrase per line. */
 const phraseText = computed({
@@ -603,6 +621,16 @@ const accent = computed({
         <ColorPicker v-model="color" :label="t('widgets.fields.textColor')" />
         <ColorPicker v-model="accent" :label="t('widgets.fields.accentColor')" />
       </div>
+      <template v-if="sizesValue(current)">
+        <label class="mt-1 flex items-center justify-between gap-2 text-sm">
+          <span>{{ t('widgets.fields.automaticSize') }} <span class="block text-[11px] text-muted-foreground">{{ automaticSize ? t('widgets.fields.automaticSizeHint') : t('widgets.fields.fixedSizeHint') }}</span></span>
+          <Switch v-model="automaticSize" :aria-label="t('widgets.fields.automaticSize')" />
+        </label>
+        <div v-if="!automaticSize" class="flex items-center gap-3">
+          <Slider v-model="valueSize" :min="10" :max="120" class="flex-1" :aria-label="t('widgets.fields.valueSize')" />
+          <span class="w-10 text-right text-xs tabular-nums">{{ valueSize[0] }}</span>
+        </div>
+      </template>
     </div>
   </div>
 </template>

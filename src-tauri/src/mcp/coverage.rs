@@ -134,6 +134,14 @@ const COVERAGE: &[(&str, Cover)] = &[
         Left("opens a window of the file manager for the user"),
     ),
     (
+        "open_plugin_inspector",
+        Left("opens a plugin's settings page for the user, who fills it in"),
+    ),
+    (
+        "close_plugin_inspector",
+        Left("closes the window of a plugin's settings page"),
+    ),
+    (
         "store_plugins",
         Tools(&["search_plugin_store", "recommend_plugin"]),
     ),

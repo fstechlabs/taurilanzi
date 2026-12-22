@@ -995,7 +995,9 @@
       "notRunning": "The plugin is not running right now: its settings may not load until it starts.",
       "noSettings": "This action has no settings: the plugin handles it on its own.",
       "settingsOf": "{name} settings",
-      "website": "{name} website"
+      "website": "{name} website",
+      "open": "Open settings",
+      "openFailed": "Could not open the plugin's settings"
     },
     "sound": {
       "modes": {
@@ -1959,7 +1961,11 @@
       "style": "Style",
       "font": "Font",
       "textColor": "Text color",
-      "accentColor": "Accent color"
+      "accentColor": "Accent color",
+      "automaticSize": "Automatic value size",
+      "automaticSizeHint": "As large as it fits: it changes with how long the value is.",
+      "fixedSizeHint": "Always the same, whatever the value. What does not fit goes on another line or is cut.",
+      "valueSize": "Value size"
     },
     "hass": {
       "labelPlaceholder": "The entity's name",

@@ -1,0 +1,10 @@
+{
+  "Name": "Página compartida",
+  "Category": "Pruebas",
+  "Actions": [
+    {
+      "Name": "Leer",
+      "Tooltip": "Muestra lo que guardó la página principal"
+    }
+  ]
+}

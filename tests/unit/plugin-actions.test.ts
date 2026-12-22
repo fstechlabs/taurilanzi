@@ -155,9 +155,9 @@ test('images of plugins encode their paths', () => {
 
 test('Stream Deck inspectors get the settings of their key, and new keys those of the manifest', () => {
   const stream = plugin({ protocol: 'stream_deck' })
-  const url = new URL(inspectorUrl(catalog([stream]), stream, action(), 0, 'x', { step: 2 })!)
+  const url = new URL(inspectorUrl(catalog([stream]), stream, action(), at, 'x', { step: 2 })!)
   expect(JSON.parse(url.searchParams.get('settings')!)).toEqual({ step: 2 })
-  expect(new URL(inspectorUrl(catalog(), plugin(), action(), 0, 'x', { step: 2 })!).searchParams.has('settings')).toBe(false)
+  expect(new URL(inspectorUrl(catalog(), plugin(), action(), at, 'x', { step: 2 })!).searchParams.has('settings')).toBe(false)
   const settings = { step: 1 }
   const created = newPluginAction('com.a.b.act', settings)
   expect(created).toMatchObject({ type: 'plugin', action: 'com.a.b.act', settings: { step: 1 } })

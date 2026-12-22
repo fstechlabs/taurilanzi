@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Widget, WidgetStyle } from '../../src-nuxt/app/ipc/bindings'
-import { PRESSED_KINDS, WIDGET_KINDS, hasWidget, localDateTime, newWidget, nextKind, zoneCity } from '../../src-nuxt/app/lib/widgets'
+import { PRESSED_KINDS, WIDGET_KINDS, hasWidget, localDateTime, newWidget, sizesValue, nextKind, zoneCity } from '../../src-nuxt/app/lib/widgets'
 
 const style: WidgetStyle = {
   color: { r: 1, g: 2, b: 3 },
@@ -86,4 +86,27 @@ test('nextKind adds one not on the key yet and never one that answers to presses
   const all = WIDGET_KINDS.map(k => newWidget(k.kind, null)).filter(w => w.kind !== 'moon')
   expect(nextKind(all)).toBe('moon')
   expect(PRESSED_KINDS).not.toContain(nextKind([clock]))
+})
+
+describe('sizesValue', () => {
+  test('offers a size only where the value follows its room', () => {
+    for (const kind of ['digital_clock', 'battery', 'phrases', 'hass_tile', 'hass_template'] as const) {
+      expect(sizesValue(newWidget(kind, null))).toBe(true)
+    }
+    for (const kind of ['analog_clock', 'calendar', 'now_playing', 'volume', 'hass_picture'] as const) {
+      expect(sizesValue(newWidget(kind, null))).toBe(false)
+    }
+    const monitor = newWidget('system_monitor', null)
+    expect(sizesValue(monitor)).toBe(false)
+    expect(sizesValue({ ...monitor, metrics: ['cpu'] } as Widget)).toBe(true)
+    const entity = newWidget('hass_entity', null)
+    expect(sizesValue({ ...entity, entity: 'sensor.cpu' } as Widget)).toBe(true)
+    expect(sizesValue({ ...entity, entity: 'camera.door' } as Widget)).toBe(false)
+  })
+
+  test('keeps the size on another widget that takes it and drops it on the rest', () => {
+    const sized: Widget = { kind: 'battery', style: { ...style, value_size: 38 } }
+    expect(newWidget('latency', sized).style.value_size).toBe(38)
+    expect(newWidget('calendar', sized).style.value_size).toBeNull()
+  })
 })

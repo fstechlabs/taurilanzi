@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { $, browser, expect } from '@wdio/globals'
 import type { PluginCatalog } from '../../../src-nuxt/app/ipc/bindings'
-import { KEY_COUNT, button, clickOn, engine, homePage, node, saved, shot, state } from '../helpers'
+import { KEY_COUNT, button, clickOn, engine, homePage, inInspector, inspectorOpen, node, saved, shot, state } from '../helpers'
 
 const PLUGIN = 'com.taurilanzi.streamdock'
 const COUNT = `${PLUGIN}.count`
@@ -52,6 +52,7 @@ describe('plugins made for Mirabox\'s Stream Dock', () => {
   })
 
   after(async () => {
+    await engine('close_plugin_inspector')
     if ((await catalog()).plugins.some(p => p.id === PLUGIN)) {
       await engine('uninstall_plugin', { id: PLUGIN })
     }
@@ -75,18 +76,15 @@ describe('plugins made for Mirabox\'s Stream Dock', () => {
     await $('[data-change-type]').click()
     await $(`[data-section="plugin:${PLUGIN}"]`).click()
     await $(`[data-entry="plugin:${COUNT}"]`).click()
-    await expect($('[data-plugin-inspector]')).toBeDisplayed()
+    await browser.waitUntil(inspectorOpen, { timeoutMsg: 'the settings window did not open' })
     await saved()
     expect(await storedAction(index)).toMatchObject({ type: 'plugin', action: COUNT, settings: { step: 1 } })
-    await expect($('[data-plugin-inspector]')).toBeDisplayed()
     await until(async () => ((await storedAction(index))?.settings as { inspector?: string })?.inspector === 'conectado', 'the inspector did not finish')
     expect((await storedAction(index))?.settings).toMatchObject({ step: 1, inspector: 'conectado', language: 'es', pong: 7, column: index % 5 })
-    await shot('stream-dock-inspector')
+    await inInspector(() => shot('stream-dock-inspector'))
   })
 
   it('sends presses to the plugin and draws what it answers', async () => {
-    await button('Hecho').click()
-    await $('[data-action-dialog]').waitForExist({ reverse: true })
     const before = await keyImage(index)
     for (let press = 1; press <= 2; press++) {
       await button('Probar tecla').waitForEnabled()

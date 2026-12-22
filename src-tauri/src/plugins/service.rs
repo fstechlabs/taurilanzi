@@ -208,6 +208,11 @@ impl Plugins {
         &self.folder
     }
 
+    /// Where the host serves the pages of the plugins.
+    pub fn port(&self) -> u16 {
+        self.host.port()
+    }
+
     fn start_all(&self) {
         let registry = self.registry.read().unwrap_or_else(PoisonError::into_inner);
         for plugin in registry.plugins() {

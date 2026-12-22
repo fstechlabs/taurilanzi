@@ -53,6 +53,31 @@ pub fn keep_drawing_when_covered(window: &tauri::WebviewWindow) {
     });
 }
 
+/// Keeps a window over the app's others while the app is in front, and hides it with the app, as
+/// macOS inspector panels do. A child window would stay over its parent too, but AppKit drags
+/// child windows in jerks.
+#[cfg(all(target_os = "macos", not(feature = "e2e")))]
+pub fn float_over_app(window: &tauri::WebviewWindow) {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    const FULL_SCREEN_AUXILIARY: usize = 1 << 8;
+    let _ = window.set_always_on_top(true);
+    let window = window.clone();
+    let _ = window.clone().run_on_main_thread(move || {
+        let Ok(ns_window) = window.ns_window() else {
+            return;
+        };
+        // SAFETY: tao hands over a live NSWindow, used on the main thread.
+        unsafe {
+            let ns_window = &*ns_window.cast::<AnyObject>();
+            let _: () = msg_send![ns_window, setHidesOnDeactivate: Bool::YES];
+            let behavior: usize = msg_send![ns_window, collectionBehavior];
+            let _: () =
+                msg_send![ns_window, setCollectionBehavior: behavior | FULL_SCREEN_AUXILIARY];
+        }
+    });
+}
+
 /// The app only shows in the Dock and the app switcher while its window is open.
 pub fn show(app: &AppHandle) {
     // Test builds show their window without bringing the app forward.
@@ -71,6 +96,7 @@ pub fn show(app: &AppHandle) {
 }
 
 pub fn hide(app: &AppHandle) {
+    crate::plugin_desktop::close_inspector(app);
     if let Some(window) = app.get_webview_window(MAIN) {
         let _ = window.hide();
     }

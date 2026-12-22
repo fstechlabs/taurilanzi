@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ChevronsUpDown, CircleHelp, Settings2 } from '@lucide/vue'
+import { ChevronsUpDown, CircleHelp, ExternalLink, Settings2 } from '@lucide/vue'
 import type { KeyDraft } from '~/composables/useKeyEditor'
 import { actionsError, widgetsOf } from '~/composables/useKeyEditor'
 import type { CatalogEntry } from '~/lib/actions/catalog'
 import { entryFor, needsAnotherProfile } from '~/lib/actions/catalog'
+import { findAction } from '~/lib/actions/plugins'
+import { openExternal } from '~/lib/external'
 import { applyType, hasTypeSettings, typeEntry, typeName } from '~/lib/key-kinds'
 import { widgetLabel } from '~/lib/widgets'
 import type { Action } from '~/types/engine'
@@ -19,6 +21,7 @@ const { t } = useI18n()
 const { pages } = useWorkspace()
 const { snapshot } = useEngine()
 const { summary } = useActionSummary()
+const { catalog } = usePlugins()
 /** Which of the widgets of the key the dialog edits. */
 const shownWidget = defineModel<number>('shownWidget', { default: 0 })
 
@@ -29,6 +32,11 @@ const servers = computed(() => (snapshot.value?.integrations ?? []).map(server =
 const configurable = computed(() => hasTypeSettings(draft.value))
 
 const name = computed(() => typeName(draft.value))
+/** The plugin the key is an action of, whose website its settings no longer show. */
+const plugin = computed(() => {
+  const action = draft.value.kind === 'action' ? draft.value.main : null
+  return action?.type === 'plugin' ? findAction(catalog.value, action.action)?.plugin ?? null : null
+})
 
 const detail = computed(() => {
   const key = draft.value
@@ -98,35 +106,46 @@ function change(candidate: CatalogEntry) {
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="flex items-center gap-2 rounded-lg border bg-neutral-950/40 p-1.5 transition-colors hover:border-sky-500/50" data-key-type>
+    <div class="flex flex-col rounded-lg border bg-neutral-950/40 transition-colors hover:border-sky-500/50" data-key-type>
+      <div class="flex items-center gap-2 p-1.5">
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left"
+          :aria-label="t('editor.type.change')"
+          :title="t('editor.type.change')"
+          data-change-type
+          @click="changing = true"
+        >
+          <img v-if="entry?.image" :src="entry.image" alt="" class="size-9 shrink-0 rounded-md bg-neutral-800 object-cover">
+          <span v-else class="flex size-9 shrink-0 items-center justify-center rounded-md bg-sky-500/15 text-sky-400">
+            <component :is="entry?.icon ?? CircleHelp" class="size-4.5" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium" data-key-type-name>{{ name }}</span>
+            <span class="block truncate text-xs" :class="problem ? 'text-destructive' : 'text-muted-foreground'">{{ detail }}</span>
+          </span>
+          <ChevronsUpDown class="size-4 shrink-0 text-muted-foreground" />
+        </button>
+        <Button
+          v-if="configurable"
+          variant="outline"
+          size="sm"
+          :aria-label="t('editor.type.configureLabel', { name })"
+          data-configure-type
+          @click="configuring = true"
+        >
+          <Settings2 /> {{ t('editor.type.configure') }}
+        </Button>
+      </div>
       <button
+        v-if="plugin?.website"
         type="button"
-        class="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left"
-        :aria-label="t('editor.type.change')"
-        :title="t('editor.type.change')"
-        data-change-type
-        @click="changing = true"
+        class="flex items-center gap-1.5 rounded-b-lg border-t px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-neutral-900/60 hover:text-foreground"
+        data-plugin-website
+        @click="openExternal(plugin.website)"
       >
-        <img v-if="entry?.image" :src="entry.image" alt="" class="size-9 shrink-0 rounded-md bg-neutral-800 object-cover">
-        <span v-else class="flex size-9 shrink-0 items-center justify-center rounded-md bg-sky-500/15 text-sky-400">
-          <component :is="entry?.icon ?? CircleHelp" class="size-4.5" />
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-sm font-medium" data-key-type-name>{{ name }}</span>
-          <span class="block truncate text-xs" :class="problem ? 'text-destructive' : 'text-muted-foreground'">{{ detail }}</span>
-        </span>
-        <ChevronsUpDown class="size-4 shrink-0 text-muted-foreground" />
+        <ExternalLink class="size-3.5" /> {{ t('actions.pluginInspector.website', { name: plugin.name }) }}
       </button>
-      <Button
-        v-if="configurable"
-        variant="outline"
-        size="sm"
-        :aria-label="t('editor.type.configureLabel', { name })"
-        data-configure-type
-        @click="configuring = true"
-      >
-        <Settings2 /> {{ t('editor.type.configure') }}
-      </Button>
     </div>
 
     <ActionPicker v-model:open="changing" mode="type" :unavailable="unavailable" @pick="change" />
