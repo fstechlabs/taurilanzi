@@ -3,6 +3,8 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
+use log::warn;
+
 use super::assets::AssetStore;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -33,6 +35,12 @@ impl Store {
         let Some(mut raw) = self.read::<serde_json::Value>(CONFIG_FILE)? else {
             return Ok(None);
         };
+        if let Some(older) = raw["schema"]
+            .as_u64()
+            .filter(|&s| s < u64::from(SCHEMA_VERSION))
+        {
+            self.keep_before_migrating(older);
+        }
         let legacy_obs = serde_json::from_value(raw["preferences"]["obs"].clone()).ok();
         devices::migrate(&mut raw);
         let mut config: Config = serde_json::from_value(raw).map_err(io::Error::other)?;
@@ -69,6 +77,19 @@ impl Store {
         self.write(COUNTERS_FILE, counters)
     }
 
+    /// A copy of the file as an older version wrote it, which the next save replaces with the new
+    /// format: whatever the migration gets wrong can still be found there. The first copy of each
+    /// schema is kept.
+    fn keep_before_migrating(&self, schema: u64) {
+        let copy = self.root.join(format!("config.schema-{schema}.json"));
+        if copy.exists() {
+            return;
+        }
+        if let Err(err) = fs::copy(self.root.join(CONFIG_FILE), &copy) {
+            warn!("could not keep a copy of the configuration before migrating it: {err}");
+        }
+    }
+
     fn read<T: DeserializeOwned>(&self, name: &str) -> io::Result<Option<T>> {
         match fs::read(self.root.join(name)) {
             Ok(bytes) => serde_json::from_slice(&bytes)
@@ -97,6 +118,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path().to_path_buf()).unwrap();
         assert!(store.load().unwrap().is_none());
+    }
+
+    #[test]
+    fn an_older_configuration_is_kept_as_it_was_before_migrating() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        let mut config = defaults::first_run(&store.assets).unwrap();
+        store.save(&mut config).unwrap();
+        let path = dir.path().join(CONFIG_FILE);
+        let mut older: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        older["schema"] = 2.into();
+        let written = serde_json::to_vec(&older).unwrap();
+        fs::write(&path, &written).unwrap();
+
+        store.load().unwrap().unwrap();
+        let copy = dir.path().join("config.schema-2.json");
+        assert_eq!(fs::read(&copy).unwrap(), written);
+
+        fs::write(&path, b"{\"schema\": 2}").unwrap();
+        let _ = store.load();
+        assert_eq!(fs::read(&copy).unwrap(), written, "the first copy stays");
     }
 
     #[test]
