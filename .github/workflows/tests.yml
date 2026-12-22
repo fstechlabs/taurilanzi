@@ -58,10 +58,10 @@ jobs:
       - run: bun run test
 
   tauri:
-    # Intel: GitHub runs out of Arm Macs and cancels the jobs that wait for one. These are so slow
-    # without a cache that they get the longest a job can run.
+    # Intel: GitHub runs out of Arm Macs and cancels the jobs that wait for one. These are slow,
+    # above all without a cache, hence the long limit.
     runs-on: macos-26-intel
-    timeout-minutes: 360
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: src-tauri
@@ -84,7 +84,7 @@ jobs:
 
   e2e:
     runs-on: macos-26-intel
-    timeout-minutes: 360
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

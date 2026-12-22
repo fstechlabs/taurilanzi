@@ -83,8 +83,8 @@ jobs:
           - runner: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
-    # The Intel Macs are slow: they get the longest a job can run.
-    timeout-minutes: ${{ startsWith(matrix.runner, 'macos') && 360 || 90 }}
+    # The Intel Macs are slow, above all without a cache.
+    timeout-minutes: ${{ startsWith(matrix.runner, 'macos') && 120 || 90 }}
     environment: release
     defaults:
       run:
