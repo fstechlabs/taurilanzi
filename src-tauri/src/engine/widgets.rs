@@ -204,6 +204,7 @@ pub fn view(widget: &Widget, feeds: &Feeds, key: KeyNow, now: Timestamp) -> Widg
         color: style.color,
         accent: style.accent,
         font_family: style.font_family.clone(),
+        value_size: style.value_size,
         content,
     }
 }

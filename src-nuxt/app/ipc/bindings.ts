@@ -1250,6 +1250,12 @@ export type WidgetStyle = {
 	/**  Seconds, labels, bars and hands that stand out. */
 	accent: Color,
 	font_family: string,
+	/**
+	 *  The font size of the value, 10 to 120 on a key 196 px tall. None is as large as it fits,
+	 *  which changes with the value; a set size stays, and what does not fit is wrapped or cut.
+	 *  Only for widgets whose value has a size of its own.
+	 */
+	value_size?: number | null,
 };
 
 export type WorldClock = {

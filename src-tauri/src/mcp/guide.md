@@ -328,7 +328,11 @@ to_index}` (a copy that replaces a key already there, within one profile),
 ### Widgets
 
 Every widget has a `style`: `{ "color": C, "accent": C, "font_family": "Inter" }` (text colour,
-the colour of what stands out: seconds, bars, hands). The editor's default is white with accent
+the colour of what stands out: seconds, bars, hands). Its optional `value_size` (null by default)
+writes the value as large as it fits, so its size changes with it; 10 to 120 keeps it fixed, and
+what does not fit is wrapped or cut: give keys side by side the same one, small enough for their
+longest value. `analog_clock`, `calendar`, `now_playing`, `temperatures`, `top_processes`,
+`volume`, `progress` and `hass_picture` do not take it; `system_monitor` uses it with one metric. The editor's default is white with accent
 `{ "r": 56, "g": 189, "b": 248 }`. Any widget fits any key; on the wide key most show more (the
 whole month, three clocks, the forecast). Every field listed is required; labels show above
 the content, and an empty one shows nothing.

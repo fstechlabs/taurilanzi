@@ -174,6 +174,8 @@ pub struct WidgetView {
     pub color: Color,
     pub accent: Color,
     pub font_family: String,
+    /// The size of its value on a key 196 px tall; None is as large as it fits.
+    pub value_size: Option<f32>,
     pub content: WidgetContent,
 }
 

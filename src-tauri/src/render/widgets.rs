@@ -16,6 +16,8 @@ pub(super) const PAD: f32 = SAFE_MARGIN + 8.0;
 /// Height of digits and capitals, and depth of descenders, as a fraction of the font size.
 pub(super) const CAP: f32 = 0.73;
 const DESCENT: f32 = 0.22;
+/// Width of an ellipsis in bold, in ems.
+const ELLIPSIS: f32 = 1.05;
 /// Keys at least this much wider than tall lay their parts side by side.
 const WIDE: f32 = 1.6;
 /// Height the sizes below are designed for.
@@ -30,6 +32,7 @@ pub fn write(svg: &mut String, view: &WidgetView, w: f32, h: f32) {
         w,
         h,
         unit: h / DESIGN_HEIGHT,
+        value_size: view.value_size,
     };
     match &view.content {
         WidgetContent::DigitalClock {
@@ -230,14 +233,18 @@ fn week_letters() -> [&'static str; 7] {
 
 /// `text` cut with an ellipsis to fit in `width`.
 pub(super) fn ellipsize(text: &str, font: Font, width: f32) -> String {
-    if text_width(text, font) <= width {
+    cut_to(text, width, |text| text_width(text, font))
+}
+
+fn cut_to(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> String {
+    if measure(text) <= width {
         return text.to_owned();
     }
     let mut chars: Vec<char> = text.chars().collect();
     while !chars.is_empty() {
         chars.pop();
         let cut: String = chars.iter().collect::<String>().trim_end().to_owned() + "…";
-        if text_width(&cut, font) <= width {
+        if measure(&cut) <= width {
             return cut;
         }
     }
@@ -359,6 +366,7 @@ fn cell(c: char) -> f32 {
     match c {
         '0'..='9' => 0.64,
         ':' | '.' | ',' | ' ' => 0.32,
+        '…' => ELLIPSIS,
         _ => advance(c),
     }
 }
@@ -390,9 +398,58 @@ pub(super) struct Pen<'a> {
     pub(super) h: f32,
     /// Scale of the designed sizes for this key.
     pub(super) unit: f32,
+    /// The designed size set for the value, when it does not follow the room there is.
+    pub(super) value_size: Option<f32>,
 }
 
 impl Pen<'_> {
+    /// The size of a value: the one set for it while `height` holds it, or the `automatic` one.
+    /// `height` must not depend on the value, or a set size would change with it.
+    pub(super) fn value_size(&self, automatic: f32, height: f32) -> f32 {
+        self.value_size.map_or(automatic, |size| {
+            (size * self.unit).min(height.max(0.0) / CAP)
+        })
+    }
+
+    /// `text` as it is, or cut at `width` when its size is set and it may not fit.
+    pub(super) fn cut(&self, text: &str, font: Font, width: f32) -> String {
+        match self.value_size {
+            Some(_) => cut_to(text, width, |text| {
+                let dots = if text.ends_with('…') {
+                    (ELLIPSIS - advance('…')).max(0.0) * font.size
+                } else {
+                    0.0
+                };
+                text_width(text, font) + dots
+            }),
+            None => text.to_owned(),
+        }
+    }
+
+    /// The same as `cut`, for texts drawn in cells.
+    fn cut_tabular(&self, text: &str, size: f32, width: f32) -> String {
+        match self.value_size {
+            Some(_) => cut_to(text, width, |text| tabular_width(text, size)),
+            None => text.to_owned(),
+        }
+    }
+
+    fn cut_rate(&self, rate: &Rate, size: f32, width: f32) -> Rate {
+        let unit = size * 0.12 + text_width(&rate.unit, Font::new(size * 0.42, 600, self.color));
+        let value = self.cut_tabular(&rate.value, size, width - unit);
+        if value == "…" {
+            // The figures say more than their unit when there is no room for both.
+            return Rate {
+                value: self.cut_tabular(&rate.value, size, width),
+                unit: String::new(),
+            };
+        }
+        Rate {
+            value,
+            unit: rate.unit.clone(),
+        }
+    }
+
     pub(super) fn inner(&self) -> (f32, f32) {
         (self.w - 2.0 * PAD, self.h - 2.0 * PAD)
     }
@@ -473,12 +530,12 @@ impl Pen<'_> {
             .into_iter()
             .chain(suffix.map(|s| text_width(s, suffix_font(1.0))))
             .fold(0.0, f32::max);
-        let width = tabular_width(time, 1.0)
-            + if column > 0.0 {
-                COLUMN_GAP + column
-            } else {
-                0.0
-            };
+        let beside = if column > 0.0 {
+            COLUMN_GAP + column
+        } else {
+            0.0
+        };
+        let width = tabular_width(time, 1.0) + beside;
         let label_gap = 14.0 * u;
         let line_gap = 18.0 * u;
         let above = label
@@ -493,6 +550,9 @@ impl Pen<'_> {
             100.0
         } * u;
         let size = preferred.min(iw / width).min((ih - above - below) / CAP);
+        let size = self.value_size(size, ih - above - below);
+        let time = &self.cut_tabular(time, size, iw - beside * size);
+        let width = tabular_width(time, 1.0) + beside;
         let total = above + size * CAP + below;
 
         let center = self.w / 2.0;
@@ -690,6 +750,11 @@ impl Pen<'_> {
         };
         let label_font = Font::new(size, 600, self.color).dim(0.72).spaced(0.04);
         let value_font = Font::new(size, 700, self.color);
+        let value_font = match meters {
+            [_] => value_font.sized(self.value_size(size, ih - 26.0 * u)),
+            _ => value_font,
+        };
+        let size = value_font.size;
         let label_width = meters
             .iter()
             .map(|m| text_width(&m.label, label_font))
@@ -702,7 +767,7 @@ impl Pen<'_> {
                 let bar_height = (row * 0.26).clamp(8.0 * u, 16.0 * u);
                 let baseline = row_top + (row + size * CAP) / 2.0;
                 let bar_x = PAD + label_width + 16.0 * u;
-                let bar_width = iw - label_width - value_width - 28.0 * u;
+                let bar_width = (iw - label_width - value_width - 28.0 * u).max(0.0);
                 let bar_y = row_top + (row - bar_height) / 2.0;
                 (bar_x, bar_width, bar_y, bar_height, baseline)
             } else {
@@ -712,7 +777,9 @@ impl Pen<'_> {
                 (PAD, iw, baseline + 8.0 * u, bar_height, baseline)
             };
             self.text(PAD, baseline, Anchor::Start, label_font, &meter.label);
-            self.text(self.w - PAD, baseline, Anchor::End, value_font, &meter.text);
+            let room = iw - label_width - 10.0 * u;
+            let value = self.cut(&meter.text, value_font, room);
+            self.text(self.w - PAD, baseline, Anchor::End, value_font, &value);
             let radius = bar_height / 2.0;
             let _ = write!(
                 self.svg,
@@ -744,6 +811,9 @@ impl Pen<'_> {
             let column = iw * 0.34;
             let label_font = self.label_font();
             let value_font = Font::new(64.0 * u, 700, self.color).fit(&meter.text, column);
+            let height = ih - label_font.size * CAP - 16.0 * u;
+            let value_font = value_font.sized(self.value_size(value_font.size, height));
+            let value = self.cut_tabular(&meter.text, value_font.size, column);
             let block = label_font.size * CAP + 16.0 * u + value_font.size * CAP;
             let top = PAD + (ih - block) / 2.0;
             self.text(
@@ -753,7 +823,7 @@ impl Pen<'_> {
                 label_font,
                 &meter.label.to_uppercase(),
             );
-            self.tabular(PAD, top + block, Anchor::Start, value_font, &meter.text);
+            self.tabular(PAD, top + block, Anchor::Start, value_font, &value);
             let chart = Chart {
                 x: PAD + column + 12.0 * u,
                 y: PAD,
@@ -775,6 +845,11 @@ impl Pen<'_> {
         };
         let label_font = Font::new(size, 600, self.color).dim(0.72).spaced(0.04);
         let value_font = Font::new(size, 700, self.color);
+        let value_font = match meters {
+            [_] => value_font.sized(self.value_size(size, row * 0.5)),
+            _ => value_font,
+        };
+        let size = value_font.size;
         let label_width = meters
             .iter()
             .map(|m| text_width(&m.label, label_font))
@@ -804,7 +879,9 @@ impl Pen<'_> {
                 (chart, baseline)
             };
             self.text(PAD, baseline, Anchor::Start, label_font, &meter.label);
-            self.text(self.w - PAD, baseline, Anchor::End, value_font, &meter.text);
+            let room = iw - label_width - 10.0 * u;
+            let value = self.cut(&meter.text, value_font, room);
+            self.text(self.w - PAD, baseline, Anchor::End, value_font, &value);
             self.chart_frame(chart);
             self.series(chart, &meter.history, self.accent, true);
         }
@@ -826,6 +903,8 @@ impl Pen<'_> {
                     + 0.12
                     + text_width(&rate.unit, Font::new(0.42, 600, self.color));
                 let size = (40.0 * u).min(room / width).min(row * 0.62 / CAP);
+                let size = self.value_size(size, row * 0.8);
+                let rate = &self.cut_rate(rate, size, room);
                 let baseline = PAD + row * i as f32 + (row + size * CAP) / 2.0;
                 self.arrow_in(
                     PAD + arrow / 2.0,
@@ -853,7 +932,7 @@ impl Pen<'_> {
             self.series(chart, &graph.down, self.accent, true);
             self.series(chart, &graph.up, self.color, false);
         } else {
-            let size = 22.0 * u;
+            let size = self.value_size(22.0 * u, ih * 0.5);
             let half = iw / 2.0;
             let arrow = 16.0 * u;
             let baseline = PAD + size * CAP;
@@ -862,7 +941,9 @@ impl Pen<'_> {
                 let width = tabular_width(&rate.value, 1.0)
                     + 0.12
                     + text_width(&rate.unit, Font::new(0.42, 600, self.color));
-                let size = size.min((half - arrow - 10.0 * u) / width);
+                let room = half - arrow - 10.0 * u;
+                let size = self.value_size(size.min(room / width), ih * 0.5);
+                let rate = &self.cut_rate(rate, size, room);
                 self.arrow_in(
                     left + arrow / 2.0,
                     baseline - size * CAP / 2.0,
@@ -1020,6 +1101,7 @@ impl Pen<'_> {
             let size = (62.0 * u)
                 .min((column - 20.0 * u) / width)
                 .min((ih - label_height - label_gap) / CAP);
+            let size = self.value_size(size, ih - label_height - label_gap);
             let total = label_height + label_gap + size * CAP;
             let top = PAD + (ih - total) / 2.0;
             for (i, (rate, is_down, label)) in rates.into_iter().enumerate() {
@@ -1041,7 +1123,8 @@ impl Pen<'_> {
                     label_font,
                     label,
                 );
-                self.rate(center, top + total, size, rate, Anchor::Middle);
+                let rate = self.cut_rate(rate, size, column - 20.0 * u);
+                self.rate(center, top + total, size, &rate, Anchor::Middle);
             }
             if iw > 0.0 {
                 let _ = write!(
@@ -1062,6 +1145,8 @@ impl Pen<'_> {
                     + 0.12
                     + text_width(&rate.unit, Font::new(0.42, 600, self.color));
                 let size = (46.0 * u).min(room / width).min(row * 0.7 / CAP);
+                let size = self.value_size(size, row * 0.8);
+                let rate = &self.cut_rate(rate, size, room);
                 let baseline = PAD + row * i as f32 + (row + size * CAP) / 2.0;
                 self.arrow(
                     PAD + arrow / 2.0,
@@ -1143,6 +1228,7 @@ impl Pen<'_> {
                 let size = size
                     .min(iw / tabular_width(&clock.time, 1.0).max(0.01))
                     .min(52.0 * u);
+                let size = self.value_size(size, row - label_font.size * CAP - 10.0 * u);
                 let block = label_font.size * CAP + 8.0 * u + size * CAP;
                 let y = top + (row - block) / 2.0 + label_font.size * CAP;
                 self.text(self.w / 2.0, y, Anchor::Middle, label_font, &label);
@@ -1156,7 +1242,7 @@ impl Pen<'_> {
                     y + 8.0 * u + size * CAP,
                     Anchor::Middle,
                     font,
-                    &clock.time,
+                    &self.cut_tabular(&clock.time, size, iw),
                 );
             }
             return;
@@ -1196,14 +1282,15 @@ impl Pen<'_> {
             .map(|c| room / tabular_width(&c.time, 1.0).max(0.01))
             .fold(64.0 * u / count.sqrt(), f32::min);
         let any_note = notes.iter().any(|n| !n.is_empty());
-        let block = label_font.size * CAP
+        let around = label_font.size * CAP
             + 18.0 * u
-            + size * CAP
             + if any_note {
                 16.0 * u + note_font.size * CAP
             } else {
                 0.0
             };
+        let size = self.value_size(size, ih - around);
+        let block = around + size * CAP;
         for (i, clock) in clocks.iter().enumerate() {
             let left = PAD + column * i as f32;
             let center = left + column / 2.0;
@@ -1252,7 +1339,7 @@ impl Pen<'_> {
                 y,
                 Anchor::Middle,
                 time_font.sized(size),
-                &clock.time,
+                &self.cut_tabular(&clock.time, size, room),
             );
             if !note.is_empty() {
                 y += 16.0 * u + note_font.size * CAP;
@@ -1407,6 +1494,12 @@ impl Pen<'_> {
         let size = (78.0 * u)
             .min(iw / width.max(0.01))
             .min((ih - above - below) / CAP);
+        let size = self.value_size(size, ih - above - below);
+        let main = &if clock {
+            self.cut_tabular(main, size, iw)
+        } else {
+            self.cut(main, main_font.sized(size), iw)
+        };
         let total = above + size * CAP + below;
         let center = self.w / 2.0;
         let mut y = PAD + (ih - total) / 2.0;
@@ -1532,6 +1625,8 @@ impl Pen<'_> {
             let room = self.w - PAD - left;
             let size = (66.0 * u).min(room / tabular_width(text, 1.0).max(0.01));
             let detail_font = detail_font.fit(detail, room);
+            let size = self.value_size(size, ih - 16.0 * u - detail_font.size * CAP);
+            let text = &self.cut_tabular(text, size, room);
             let block = size * CAP
                 + if detail.is_empty() {
                     0.0
@@ -1550,6 +1645,8 @@ impl Pen<'_> {
         let icon_h = icon_w * 0.46;
         let detail_font = detail_font.sized(15.0 * u).fit(detail, iw);
         let size = (48.0 * u).min(iw / tabular_width(text, 1.0).max(0.01));
+        let size = self.value_size(size, ih - icon_h - 26.0 * u - detail_font.size * CAP);
+        let text = &self.cut_tabular(text, size, iw);
         let block = icon_h
             + 14.0 * u
             + size * CAP
@@ -1703,6 +1800,8 @@ impl Pen<'_> {
             let side = iw * 0.4;
             let size = (52.0 * u).min(side / text_width(value, value_font).max(0.01));
             let target_font = target_font.fit(target, side);
+            let size = self.value_size(size, ih - 14.0 * u - target_font.size * CAP);
+            let value = &self.cut(value, value_font.sized(size), side);
             let block = size * CAP + 14.0 * u + target_font.size * CAP;
             let y = PAD + (ih - block) / 2.0 + size * CAP;
             self.text(PAD, y, Anchor::Start, value_font.sized(size), value);
@@ -1735,6 +1834,8 @@ impl Pen<'_> {
         }
         let size = (40.0 * u).min(iw / text_width(value, value_font).max(0.01));
         let target_font = target_font.sized(14.0 * u).fit(target, iw);
+        let size = self.value_size(size, ih - 22.0 * u - target_font.size * CAP);
+        let value = &self.cut(value, value_font.sized(size), iw);
         let mut y = PAD + size * CAP;
         self.text(
             self.w / 2.0,
@@ -1796,6 +1897,9 @@ impl Pen<'_> {
             let room = self.w - PAD - left;
             let name_font = name_font.fit(name, room);
             let detail_font = detail_font.fit(detail, room);
+            let height = ih - 14.0 * u - detail_font.size * CAP;
+            let name_font = name_font.sized(self.value_size(name_font.size, height));
+            let name = &self.cut(name, name_font, room);
             let block = name_font.size * CAP + 14.0 * u + detail_font.size * CAP;
             let y = PAD + (ih - block) / 2.0 + name_font.size * CAP;
             self.text(left, y, Anchor::Start, name_font, name);
@@ -1810,6 +1914,8 @@ impl Pen<'_> {
         }
         let name_font = name_font.sized(20.0 * u).fit(name, iw);
         let detail_font = detail_font.sized(14.0 * u).fit(detail, iw);
+        let name_font = name_font.sized(self.value_size(name_font.size, ih * 0.4));
+        let name = &self.cut(name, name_font, iw);
         let text = name_font.size * CAP + 10.0 * u + detail_font.size * CAP;
         let r = ((ih - text - 14.0 * u) / 2.0).min(iw / 2.0);
         self.moon_disc(self.w / 2.0, PAD + r, r, phase);
@@ -1836,6 +1942,8 @@ impl Pen<'_> {
         let (lead_height, rest_height) = (height(lead, lead_font), height(rest, rest_font));
         let room = ih - lead_height - rest_height;
         let hour_font = Font::new((room / CAP).min(70.0 * u), 800, self.accent).fit(hour, iw);
+        let hour_font = hour_font.sized(self.value_size(hour_font.size, room));
+        let hour = &self.cut(hour, hour_font, iw);
         let total = lead_height + hour_font.size * CAP + rest_height;
         let center = self.w / 2.0;
         let mut y = PAD + (ih - total) / 2.0;
@@ -1858,8 +1966,12 @@ impl Pen<'_> {
         let u = self.unit;
         let max_lines = if self.wide() { 3 } else { 5 };
         let line_gap = 0.32;
-        let mut size = 56.0 * u;
+        let mut size = self.value_size(56.0 * u, ih);
         let (font, lines) = loop {
+            if self.value_size.is_some() {
+                let lines = self.fixed_lines(text, size, iw, ih);
+                break (Font::new(size, 700, self.color), lines);
+            }
             let font = Font::new(size, 700, self.color);
             let lines = wrap(text, font, iw);
             let height =
@@ -1915,6 +2027,12 @@ impl Pen<'_> {
         let size = (if clock { 78.0 } else { 76.0 } * u)
             .min(iw / width.max(0.01))
             .min((ih - above - below) / CAP);
+        let size = self.value_size(size, ih - above - below);
+        let main = &if clock {
+            self.cut_tabular(main, size, iw)
+        } else {
+            self.cut(main, main_font.sized(size), iw)
+        };
         let total = above + size * CAP + below;
         let center = self.w / 2.0;
         let mut y = PAD + (ih - total) / 2.0;
@@ -2565,6 +2683,7 @@ mod tests {
                         color: Color::WHITE,
                         accent: Color::rgb(56, 189, 248),
                         font_family: "Inter".into(),
+                        value_size: None,
                         content,
                     },
                 }],
@@ -2587,6 +2706,7 @@ mod tests {
                         color: Color::WHITE,
                         accent: Color::rgb(255, 102, 0),
                         font_family: "Inter".into(),
+                        value_size: None,
                         content: content.clone(),
                     },
                 }],
@@ -2600,6 +2720,196 @@ mod tests {
         }
     }
 
+    /// The size of the largest text of a widget and all of its texts, cells joined.
+    fn drawn(content: WidgetContent, value_size: Option<f32>, size: (u32, u32)) -> (f32, String) {
+        let design = KeyDesign {
+            layers: vec![Layer::Widget {
+                view: WidgetView {
+                    color: Color::WHITE,
+                    accent: Color::WHITE,
+                    font_family: "Inter".into(),
+                    value_size,
+                    content,
+                },
+            }],
+            ..KeyDesign::solid(Color::BLACK)
+        };
+        let svg = svg::build(&design, size);
+        let largest = svg
+            .split(r#"font-size=""#)
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap().parse::<f32>().unwrap())
+            .fold(0.0, f32::max);
+        let texts = svg
+            .split('<')
+            .filter(|tag| tag.starts_with("text") || tag.starts_with("tspan"))
+            .filter_map(|tag| tag.split('>').nth(1))
+            .collect();
+        (largest, texts)
+    }
+
+    fn card(value: &str, unit: Option<&str>) -> WidgetContent {
+        WidgetContent::Entity {
+            label: Some("CPU".into()),
+            value: value.into(),
+            unit: unit.map(Into::into),
+            detail: None,
+            extra: None,
+            level: None,
+            on: None,
+            tint: None,
+            icon: None,
+        }
+    }
+
+    /// Each kind of content with a short and a long value.
+    fn short_and_long() -> Vec<[WidgetContent; 2]> {
+        let clock = |time: &str| WidgetContent::DigitalClock {
+            time: time.into(),
+            seconds: None,
+            suffix: None,
+            label: None,
+            line: None,
+        };
+        let countdown = |main: &str| WidgetContent::Countdown {
+            label: None,
+            main: main.into(),
+            detail: None,
+        };
+        let timer = |main: &str| WidgetContent::Timer {
+            label: None,
+            main: main.into(),
+            progress: 0.5,
+            phase: TimerPhase::Running,
+        };
+        let battery = |text: &str| WidgetContent::Battery {
+            level: Some(0.5),
+            text: text.into(),
+            detail: String::new(),
+            charging: false,
+            low: false,
+        };
+        let latency = |value: &str| WidgetContent::Latency {
+            value: value.into(),
+            target: "Router".into(),
+            history: Vec::new(),
+            peak: String::new(),
+            ok: true,
+        };
+        let network = |value: &str, graph: bool| WidgetContent::Network {
+            down: rate(value, "MB/s"),
+            up: rate(value, "MB/s"),
+            graph: graph.then(|| NetworkGraph {
+                down: Vec::new(),
+                up: Vec::new(),
+                peak: rate("9", "MB/s"),
+            }),
+        };
+        let moon = |name: &str| WidgetContent::Moon {
+            phase: 0.3,
+            name: name.into(),
+            detail: "38 %".into(),
+        };
+        let words = |hour: &str| WidgetContent::WordClock {
+            lead: String::new(),
+            hour: hour.into(),
+            rest: String::new(),
+        };
+        let phrase = |text: &str| WidgetContent::Phrase { text: text.into() };
+        let history = |value: &str| WidgetContent::History {
+            label: None,
+            value: value.into(),
+            unit: Some("kW".into()),
+            points: Vec::new(),
+            low: String::new(),
+            high: String::new(),
+        };
+        let readings = |value: &str| WidgetContent::Readings {
+            items: vec![Reading {
+                label: "CPU".into(),
+                value: value.into(),
+                unit: Some("%".into()),
+                on: None,
+            }],
+        };
+        let weather = |temperature: &str| WidgetContent::Weather {
+            condition: "sunny".into(),
+            text: "Sol".into(),
+            temperature: temperature.into(),
+            detail: None,
+            days: Vec::new(),
+        };
+        let tile = |value: &str, drawing: Drawing| WidgetContent::Tile {
+            label: None,
+            value: value.into(),
+            unit: Some("%".into()),
+            detail: None,
+            extra: None,
+            badge: None,
+            on: None,
+            tint: None,
+            drawing,
+        };
+        let gauge = || Drawing::Gauge {
+            level: Some(0.5),
+            marks: Vec::new(),
+            ring: false,
+        };
+        let long = "Respira hondo y sigue adelante, que hoy va a salir todo bien";
+        vec![
+            [clock("7:05"), clock("10:05")],
+            [countdown("7"), countdown("1234567890")],
+            [timer("0:05"), timer("10:00:05")],
+            [battery("5 %"), battery("Desconocida")],
+            [latency("9 ms"), latency("Sin respuesta")],
+            [network("1", false), network("999,9", false)],
+            [network("1", true), network("999,9", true)],
+            [moon("Llena"), moon("Gibosa menguante")],
+            [words("una"), words("veintitantas")],
+            [phrase("Hola"), phrase(long)],
+            [history("1"), history("12345,6")],
+            [readings("1"), readings("12345,6")],
+            [weather("5°C"), weather("-21,65°C")],
+            [card("0,1 %", None), card("Encendida ahora", None)],
+            [card("0,1", Some("%")), card("12345,6", Some("%"))],
+            [tile("1", Drawing::Value), tile("1234567,8", Drawing::Value)],
+            [tile("1", Drawing::Plug), tile("1234567,8", Drawing::Plug)],
+            [tile("1", gauge()), tile("12345,6", gauge())],
+        ]
+    }
+
+    #[test]
+    fn a_fixed_size_is_the_same_for_values_of_any_length() {
+        for [short, long] in short_and_long() {
+            for size in [(452, 196), (196, 196)] {
+                for content in [&short, &long] {
+                    let (largest, _) = drawn(content.clone(), Some(34.0), size);
+                    assert_eq!(largest, 34.0, "{content:?} at {size:?}");
+                }
+            }
+            let automatic = |content: &WidgetContent| drawn(content.clone(), None, (196, 196)).0;
+            assert!(
+                automatic(&short) > automatic(&long),
+                "{long:?} shrinks by itself"
+            );
+        }
+    }
+
+    #[test]
+    fn what_does_not_fit_a_fixed_size_is_wrapped_or_cut() {
+        let texts = |content, size| drawn(content, Some(size), (196, 196)).1;
+        assert_eq!(texts(card("100,0 %", None), 38.0), "100,0 %CPU");
+        assert_eq!(texts(card("OK 48 °C", None), 38.0), "OK 48°CCPU");
+        assert!(texts(card("100,0 %", None), 80.0).contains('…'));
+        assert!(texts(card("1234,5", Some("kWh")), 60.0).contains("…kWh"));
+        let network = WidgetContent::Network {
+            down: rate("1,5", "MB/s"),
+            up: rate("1,5", "MB/s"),
+            graph: None,
+        };
+        assert_eq!(texts(network, 60.0), "1,51,5", "the unit goes first");
+    }
+
     fn series(points: &[Option<f32>], area: bool) -> String {
         let mut svg = String::new();
         let mut pen = Pen {
@@ -2610,6 +2920,7 @@ mod tests {
             w: 452.0,
             h: 196.0,
             unit: 1.0,
+            value_size: None,
         };
         let chart = Chart {
             x: 10.0,
