@@ -68,9 +68,10 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - runner: macos-latest
+          # Intel for both: GitHub runs out of Arm Macs and cancels the jobs that wait for one.
+          - runner: macos-26-intel
             target: aarch64-apple-darwin
-          - runner: macos-latest
+          - runner: macos-26-intel
             target: x86_64-apple-darwin
           - runner: windows-latest
             target: x86_64-pc-windows-msvc

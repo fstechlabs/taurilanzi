@@ -58,7 +58,8 @@ jobs:
       - run: bun run test
 
   tauri:
-    runs-on: macos-latest
+    # Intel: GitHub runs out of Arm Macs and cancels the jobs that wait for one.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     defaults:
       run:
@@ -81,7 +82,7 @@ jobs:
         run: git diff --exit-code ../src-nuxt/app/ipc/bindings.ts
 
   e2e:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
