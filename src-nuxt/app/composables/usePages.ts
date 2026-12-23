@@ -1,12 +1,10 @@
 import type { DeepReadonly } from 'vue'
 import { commands } from '~/ipc/bindings'
-import type { Action, Key, Page, Position } from '~/types/engine'
+import type { Action, Appearance, Key, Page, Position } from '~/types/engine'
 import type { KeyRef } from '~/composables/useWorkspace'
 import type { NewKeyStyle } from '~/lib/new-key'
-import { newKeyAppearance } from '~/lib/new-key'
 import { hasScreen, screenlessKey } from '~/lib/dock'
 import { nextPagePosition } from '~/lib/page-placement'
-import { t } from '~/lib/i18n'
 import { kindOf } from '~/composables/useKeyEditor'
 
 const NAVIGATION = new Set<Action['type']>(['open_page', 'back', 'home', 'previous_page', 'next_page', 'switch_profile', 'previous_profile', 'next_profile'])
@@ -66,7 +64,11 @@ export function usePages() {
     await call(commands.setKey(pageId, index, key))
   }
 
-  /** An empty key gets the look of new keys with the target's name, so the new line is visible. */
+  async function dressed(pageId: string, index: number, appearance: Appearance, before: Action | null, after: Action) {
+    return await call(commands.dressKey({ page: pageId, index }, appearance, before, after))
+  }
+
+  /** A key that becomes the way to the target takes its name and icon, unless it has its own. */
   async function link(pageId: string, index: number, target: string) {
     const existing = page(pageId)?.keys[index]
     let key: Key
@@ -80,12 +82,17 @@ export function usePages() {
     else if (existing) {
       const { kind, actions } = kindOf(existing)
       key = { ...(structuredClone(toRaw(existing)) as Key), kind, actions: withLink(JSON.parse(JSON.stringify(actions)) as Action[], target, kind === 'action') }
+      if (kind === 'action' && !key.second_state) {
+        key.appearance = await dressed(pageId, index, key.appearance, actions[0] as Action, key.actions[0]!)
+      }
     }
     else {
+      const open: Action = { type: 'open_page', page: target }
+      const blank: Appearance = { background: { type: 'solid', color: { ...newKeyStyle().background } }, layers: [] }
       key = {
         kind: 'action',
-        appearance: newKeyAppearance(newKeyStyle(), page(target)?.name ?? t('editor.newKey.page')),
-        actions: [{ type: 'open_page', page: target }],
+        appearance: await dressed(pageId, index, blank, null, open),
+        actions: [open],
         double_press: [],
         long_press: [],
         second_state: null,

@@ -17,6 +17,7 @@ const COVERAGE: &[(&str, Cover)] = &[
         Tools(&["get_overview", "get_page", "get_key", "get_settings"]),
     ),
     ("set_key", Tools(&["set_key", "apply_changes"])),
+    ("dress_key", Tools(&["set_key", "apply_changes"])),
     ("clear_key", Tools(&["set_key", "apply_changes"])),
     ("move_key", Tools(&["apply_changes"])),
     ("copy_key", Tools(&["apply_changes"])),

@@ -1143,6 +1143,7 @@
       "save": "Could not save the key.",
       "try": "Could not try the key.",
       "upload": "Could not upload the image.",
+      "look": "Could not give the key the title and icon of its action.",
       "icon": "Could not download the icon.",
       "undo": "Could not undo.",
       "redo": "Could not redo."
@@ -1163,8 +1164,7 @@
       "random": "Add actions to the random action"
     },
     "newKey": {
-      "text": "New",
-      "page": "Page"
+      "text": "New"
     },
     "background": {
       "title": "Background",

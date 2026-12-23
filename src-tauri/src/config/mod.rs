@@ -17,7 +17,7 @@ mod widgets;
 
 pub use actions::{Action, KeyCombo, MediaKey, SoundMode};
 pub use assets::{AssetStore, SoundFormat};
-pub use defaults::{back_key, first_run, starter_profile};
+pub use defaults::{BACK_ICON, back_key, first_run, starter_profile};
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use devices::{FIRST_DOCK, KnownDevice, derived_id, dock_id, first_device};
 pub use hass::{

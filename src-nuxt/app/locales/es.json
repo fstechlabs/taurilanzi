@@ -1143,6 +1143,7 @@
       "save": "No se pudo guardar la tecla.",
       "try": "No se pudo probar la tecla.",
       "upload": "No se pudo subir la imagen.",
+      "look": "No se pudo poner a la tecla el título y el icono de su acción.",
       "icon": "No se pudo descargar el icono.",
       "undo": "No se pudo deshacer.",
       "redo": "No se pudo rehacer."
@@ -1163,8 +1164,7 @@
       "random": "Añade acciones a la acción aleatoria"
     },
     "newKey": {
-      "text": "Nueva",
-      "page": "Página"
+      "text": "Nueva"
     },
     "background": {
       "title": "Fondo",

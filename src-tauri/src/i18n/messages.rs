@@ -55,6 +55,15 @@ pub fn text(key: &'static str) -> &'static str {
         .map_or(key, String::as_str)
 }
 
+/// The text of `key` in every language, first in the current one.
+pub fn in_every_language(key: &'static str) -> impl Iterator<Item = &'static str> {
+    let others = Language::ALL
+        .into_iter()
+        .filter(|&language| language != current())
+        .filter_map(move |language| table(language).get(key).map(String::as_str));
+    std::iter::once(text(key)).chain(others)
+}
+
 /// `text(key)` with each `{name}` replaced by its value.
 pub fn format(key: &'static str, values: &[(&str, &dyn Display)]) -> String {
     let mut out = text(key).to_owned();

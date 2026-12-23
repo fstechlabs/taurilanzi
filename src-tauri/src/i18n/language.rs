@@ -57,7 +57,6 @@ fn store(value: u8) {
 }
 
 impl Language {
-    #[cfg(test)]
     pub const ALL: [Self; 2] = [Self::Es, Self::En];
 
     /// `es-ES`, `en-US`: what plugins of Ulanzi Studio expect.

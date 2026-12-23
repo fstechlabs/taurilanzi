@@ -8,7 +8,7 @@ use resvg::{tiny_skia, usvg};
 /// Pixels; the UI shows icons at a third of this, so they stay sharp on dense screens.
 const SIZE: u32 = 64;
 const SIZES: &[&str] = &[
-    "64x64", "72x72", "96x96", "128x128", "48x48", "256x256", "512x512", "32x32", "scalable",
+    "128x128", "256x256", "96x96", "72x72", "64x64", "48x48", "512x512", "32x32", "scalable",
 ];
 /// Where apps install their icons, then the themes desktops ship with.
 const THEMES: &[&str] = &["hicolor", "Adwaita", "Yaru", "breeze", "Papirus"];

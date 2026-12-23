@@ -174,6 +174,13 @@ pub enum Command {
         key: Option<Key>,
         reply: Done,
     },
+    DressKey {
+        slot: KeySlot,
+        appearance: Appearance,
+        before: Box<Option<Action>>,
+        after: Box<Option<Action>>,
+        reply: Reply<Result<Appearance, CommandError>>,
+    },
     SetDevice {
         device: Uuid,
         settings: DeviceSettings,

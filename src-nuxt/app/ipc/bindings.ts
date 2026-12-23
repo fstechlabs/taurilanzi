@@ -9,6 +9,11 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	getState: () => typedError<Snapshot, IpcError>(__TAURI_INVOKE("get_state")),
 	setKey: (page: string, index: number, key: Key) => typedError<null, IpcError>(__TAURI_INVOKE("set_key", { page, index, key })),
+	/**
+	 *  How a key looks once the action it is goes from `before` to `after`: with the title and icon of
+	 *  the new one where the user set none.
+	 */
+	dressKey: (slot: KeySlot, appearance: Appearance, before: Action | null, after: Action | null) => typedError<Appearance, IpcError>(__TAURI_INVOKE("dress_key", { slot, appearance, before, after })),
 	/**  Removes the key, and with it the line that leaves from it. */
 	clearKey: (page: string, index: number) => typedError<null, IpcError>(__TAURI_INVOKE("clear_key", { page, index })),
 	moveKey: (from: KeySlot, to: KeySlot) => typedError<null, IpcError>(__TAURI_INVOKE("move_key", { from, to })),

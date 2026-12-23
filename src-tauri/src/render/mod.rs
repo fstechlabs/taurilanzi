@@ -15,3 +15,5 @@ pub use design::{
 };
 pub use fonts::DEFAULT_FAMILY;
 pub use renderer::Renderer;
+pub use svg::DESIGN_HEIGHT;
+pub use widgets::fit_line;

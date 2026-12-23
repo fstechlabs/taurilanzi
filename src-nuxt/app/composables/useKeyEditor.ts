@@ -11,6 +11,7 @@ import { followedAction, hassError } from '~/lib/actions/hass'
 import { obsError } from '~/lib/actions/obs'
 import { NO_SERVER } from '~/lib/integrations'
 import type { NewKeyStyle } from '~/lib/new-key'
+import { isDefaultKeyText } from '~/lib/new-key'
 // Relative, not `~`: the unit tests import this file without Nuxt's alias.
 import { failure } from '../lib/errors'
 import { t } from '../lib/i18n'
@@ -151,6 +152,11 @@ function stateFrom(appearance: DeepReadonly<Appearance>, actions: DeepReadonly<A
     }
   }
   return state
+}
+
+/** A copy of what the key is, for telling later whether it changed. */
+function mainOf(draft: KeyDraft | null): Action | null {
+  return draft?.main ? JSON.parse(JSON.stringify(draft.main)) as Action : null
 }
 
 export const PAGE_INDICATOR = '{page_number}'
@@ -414,9 +420,60 @@ export function useKeyEditor(target: Ref<KeyRef | null>) {
   function load() {
     clearTimeout(timer)
     draft.value = stored.value ? draftFromKey(stored.value) : null
+    worn = mainOf(draft.value)
     known.value = normalized(stored.value)
     status.value = 'saved'
     error.value = null
+  }
+
+  /** The action whose title and icon the key wears, where the user set none. */
+  let worn: Action | null = null
+  let dressing = false
+
+  /** Gives the key the title and icon of the action it has become. The engine decides what the
+   * user set and stays. */
+  async function dress() {
+    if (dressing) {
+      return
+    }
+    dressing = true
+    try {
+      for (;;) {
+        const key = draft.value
+        const slot = target.value
+        const main = mainOf(key)
+        if (!key || !slot || canonical(main) === canonical(worn)) {
+          return
+        }
+        if (key.second) {
+          worn = main
+          return
+        }
+        const before = worn
+        const sent = canonical(appearanceFrom(key))
+        const plain = isDefaultKeyText(key.text?.content)
+        const look = await call(commands.dressKey(slot, appearanceFrom(plain ? { ...key, text: null } : key), before, main))
+        // The key changed meanwhile: what came back no longer fits it.
+        if (draft.value !== key || canonical(before) !== canonical(worn) || canonical(appearanceFrom(key)) !== sent) {
+          continue
+        }
+        worn = main
+        const { image, text } = stateFrom(look, [], false)
+        if (canonical(image) !== canonical(key.image)) {
+          key.image = image
+        }
+        if (text || !plain) {
+          key.text = text
+        }
+      }
+    }
+    catch (err) {
+      worn = mainOf(draft.value)
+      error.value = failure(t('editor.errors.look'), err)
+    }
+    finally {
+      dressing = false
+    }
   }
 
   const dirty = computed(() => Boolean(draft.value) && canonical(keyFromDraft(draft.value!)) !== known.value)
@@ -501,6 +558,8 @@ export function useKeyEditor(target: Ref<KeyRef | null>) {
     }
   }, { deep: true })
 
+  watch(() => canonical(mainOf(draft.value)), dress)
+
   // A server added from an action is picked before the snapshot brings it.
   watch(invalid, (problem) => {
     if (!problem && status.value === 'pending') {
@@ -573,6 +632,7 @@ export function useKeyEditor(target: Ref<KeyRef | null>) {
   onBeforeUnmount(() => clearInterval(liveTimer))
 
   function create() {
+    worn = null
     draft.value = emptyDraft(snapshot.value!.preferences.new_keys as NewKeyStyle)
   }
 

@@ -2,6 +2,7 @@
 const COMMANDS: &[&str] = &[
     "get_state",
     "set_key",
+    "dress_key",
     "clear_key",
     "move_key",
     "copy_key",

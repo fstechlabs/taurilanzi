@@ -6,7 +6,7 @@ use tauri::State;
 use uuid::Uuid;
 
 use super::error::IpcError;
-use crate::config::{Key, Position, Preferences};
+use crate::config::{Action, Appearance, Key, Position, Preferences};
 use crate::engine::{EngineHandle, Gesture, KeySlot, PageChanges, Snapshot};
 use crate::plugins::Plugins;
 
@@ -27,6 +27,20 @@ pub async fn set_key(
     key: Key,
 ) -> Result<()> {
     Ok(engine.set_key(page, index, Some(key)).await?)
+}
+
+/// How a key looks once the action it is goes from `before` to `after`: with the title and icon of
+/// the new one where the user set none.
+#[tauri::command]
+#[specta::specta]
+pub async fn dress_key(
+    engine: State<'_, EngineHandle>,
+    slot: KeySlot,
+    appearance: Appearance,
+    before: Option<Action>,
+    after: Option<Action>,
+) -> Result<Appearance> {
+    Ok(engine.dress_key(slot, appearance, before, after).await?)
 }
 
 /// Removes the key, and with it the line that leaves from it.

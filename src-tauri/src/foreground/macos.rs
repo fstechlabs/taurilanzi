@@ -12,8 +12,8 @@ use objc2_foundation::{NSBundle, NSDictionary, NSFileManager, NSPoint, NSRect, N
 use super::AppDetection;
 use crate::config::AppRef;
 
-/// Points; the UI shows icons at a third of this, so they stay sharp on Retina screens.
-const ICON_SIZE: f64 = 64.0;
+/// Points: about what an icon takes on a key, the largest place that shows one.
+const ICON_SIZE: f64 = 128.0;
 
 /// The app in front and its process. A binary outside a bundle, as in development, has no app.
 pub struct Front {

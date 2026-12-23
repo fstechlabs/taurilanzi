@@ -18,6 +18,7 @@ mod hass_tiles;
 mod hass_widgets;
 mod history;
 mod integrations;
+mod key_looks;
 mod key_widgets;
 mod launch;
 mod live;

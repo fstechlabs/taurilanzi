@@ -4,6 +4,7 @@ description = "Everything the UI asks of the engine."
 permissions = [
   "allow-get-state",
   "allow-set-key",
+  "allow-dress-key",
   "allow-clear-key",
   "allow-move-key",
   "allow-copy-key",

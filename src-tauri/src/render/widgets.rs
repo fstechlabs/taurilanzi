@@ -3,6 +3,7 @@
 //! room to spare, to pick sizes that fit.
 
 use std::fmt::Write;
+use std::ops::RangeInclusive;
 
 use super::design::{
     ClockFace, Color, Meter, NetworkGraph, Rate, TimerPhase, WidgetContent, WidgetView,
@@ -234,6 +235,13 @@ fn week_letters() -> [&'static str; 7] {
 /// `text` cut with an ellipsis to fit in `width`.
 pub(super) fn ellipsize(text: &str, font: Font, width: f32) -> String {
     cut_to(text, width, |text| text_width(text, font))
+}
+
+/// `text` on one line of `width`: at the largest of `sizes` it fits in, or cut at the smallest.
+pub fn fit_line(text: &str, weight: u16, sizes: RangeInclusive<f32>, width: f32) -> (String, f32) {
+    let font = Font::new(*sizes.end(), weight, Color::WHITE);
+    let size = font.fit(text, width).size.floor().max(*sizes.start());
+    (ellipsize(text, font.sized(size), width), size)
 }
 
 fn cut_to(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> String {

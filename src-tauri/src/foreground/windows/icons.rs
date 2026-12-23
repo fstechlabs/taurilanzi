@@ -10,8 +10,8 @@ use windows::core::HSTRING;
 
 use super::apps::program_of;
 
-/// Pixels; the UI shows icons at a third of this, so they stay sharp on dense screens.
-const SIZE: u32 = 64;
+/// Pixels: about what an icon takes on a key, the largest place that shows one.
+const SIZE: u32 = 128;
 
 /// The icon of the app with this id, as a PNG.
 pub fn app_icon(id: &str) -> Option<Vec<u8>> {
