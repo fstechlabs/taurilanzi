@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
 import { $, browser, expect } from '@wdio/globals'
 import type { Action, Color, Key, LayerConfig, Preferences, Widget } from '../../../src-nuxt/app/ipc/bindings'
+import { setLocale } from '../../../src-nuxt/app/lib/i18n'
 import { button, clickOn, engine, homePage, node, state } from '../helpers'
+import { t } from '../../texts'
 
 const OUT = join(import.meta.dirname, '..', '..', '..', 'docs', 'screenshots')
 const WIDE = 13
@@ -122,6 +124,7 @@ describe('screenshots for the README', () => {
     const preferences: Preferences = { ...(await state()).preferences, language: 'en' }
     await engine('set_preferences', { preferences })
     await browser.waitUntil(async () => (await state()).language === 'en')
+    setLocale('en')
     await browser.setWindowSize(1360, 860)
 
     const snapshot = await state()
@@ -173,16 +176,16 @@ describe('screenshots for the README', () => {
   })
 
   it('the canvas with a key open in the editor', async () => {
-    await button('Show all').click()
+    await button(t('editor.canvas.fitAll')).click()
     const home = homePage(await state())
-    await clickOn(node(home.name).$('button[aria-label="Key 1"]'))
-    await expect($('[data-key-type-name]')).toHaveText('Open website')
+    await clickOn(node(home.name).$(`button[aria-label="${t('dock.key.label', { n: 1 })}"]`))
+    await expect($('[data-key-type-name]')).toHaveText(t('actions.catalog.entries.openUrl.name'))
     await save('editor')
   })
 
   it('live content on the wide key', async () => {
     const home = homePage(await state())
-    await clickOn(node(home.name).$(`button[aria-label="Key ${WIDE + 1}"]`))
+    await clickOn(node(home.name).$(`button[aria-label="${t('dock.key.label', { n: WIDE + 1 })}"]`))
     await $('[data-configure-type]').click()
     await $('[data-type-dialog]').waitForDisplayed()
     await save('wide-key')
@@ -191,7 +194,7 @@ describe('screenshots for the README', () => {
   })
 
   it('the actions a key can run', async () => {
-    await clickOn(node('Media').$('button[aria-label="Key 10"]'))
+    await clickOn(node('Media').$(`button[aria-label="${t('dock.key.label', { n: 10 })}"]`))
     await $('[data-change-type]').click()
     await save('actions')
     await browser.keys('Escape')
@@ -210,8 +213,8 @@ describe('screenshots for the README', () => {
 
   it('the settings', async () => {
     await $('a[href="/settings"]').click()
-    await expect($('h1=Settings')).toBeDisplayed()
-    await clickOn($('//*[@role="tab"][normalize-space()="Lock and idle"]'))
+    await expect($(`h1=${t('settings.title')}`)).toBeDisplayed()
+    await clickOn($(`//*[@role="tab"][normalize-space()="${t('settings.tabs.idle')}"]`))
     await save('settings')
   })
 })

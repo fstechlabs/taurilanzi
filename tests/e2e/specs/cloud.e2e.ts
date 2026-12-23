@@ -8,6 +8,7 @@ import { $, browser, expect } from '@wdio/globals'
 import type { CloudStatus, PluginCatalog } from '../../../src-nuxt/app/ipc/bindings'
 import { FakeCloud, SETTINGS_ID } from '../fake-cloud'
 import { CLOUD_PORT, STORE_PORT, button, clickOn, dialog, engine, menuItem, shot, state } from '../helpers'
+import { engineText, t } from '../../texts'
 
 const cloud = new FakeCloud(CLOUD_PORT)
 const PLUGIN = 'com.taurilanzi.e2e.counter'
@@ -67,12 +68,12 @@ async function until(check: () => boolean | Promise<boolean>, timeoutMsg: string
 
 async function openMenu(name: string) {
   await row(name).moveTo()
-  await clickOn(button(`Opciones de ${name}`))
+  await clickOn(button(t('shell.profiles.options', { name })))
 }
 
 async function cloudTab() {
   await $('[data-sidebar-account]').click()
-  await $('//*[@role="tab"][normalize-space()="Cloud"][@aria-selected="true"]').waitForExist()
+  await $(`//*[@role="tab"][normalize-space()="${t('settings.tabs.cloud')}"][@aria-selected="true"]`).waitForExist()
 }
 
 /** Waits for the sync that `start` begins to end. */
@@ -87,7 +88,7 @@ async function synced(start: () => Promise<unknown>) {
 
 async function syncNow() {
   await cloudTab()
-  await synced(() => clickOn(button('Sincronizar ahora')))
+  await synced(() => clickOn(button(t('settings.cloud.syncNow'))))
 }
 
 async function syncButton() {
@@ -120,30 +121,30 @@ describe('the cloud', () => {
   })
 
   it('offers to connect from the account in the sidebar', async () => {
-    await expect($('[data-sidebar-account]')).toHaveText(expect.stringContaining('Conectar'))
+    await expect($('[data-sidebar-account]')).toHaveText(expect.stringContaining(t('shell.sidebar.connect')))
     await expect($('[data-sidebar-cloud]')).not.toBeExisting()
-    await expect(row('Predeterminado').$('[data-profile-cloud]')).not.toBeExisting()
+    await expect(row(engineText('defaults.profile')).$('[data-profile-cloud]')).not.toBeExisting()
     await cloudTab()
-    await expect(button('Conectar')).toBeDisplayed()
+    await expect(button(t('settings.cloud.signIn'))).toBeDisplayed()
     await shot('cloud-signed-out')
   })
 
   it('connects this computer through the browser and uploads everything', async () => {
-    await clickOn(button('Conectar'))
+    await clickOn(button(t('settings.cloud.signIn')))
     await until(async () => (await status()).signed_in, 'the computer did not connect')
-    const id = await idOf('Predeterminado')
-    await until(() => cloudName(id) === 'Predeterminado' && cloud.documents.has(SETTINGS_ID), 'nothing went up')
+    const id = await idOf(engineText('defaults.profile'))
+    await until(() => cloudName(id) === engineText('defaults.profile') && cloud.documents.has(SETTINGS_ID), 'nothing went up')
     const [device] = [...cloud.tokens.values()]
     expect(device!.name.length).toBeGreaterThan(0)
-    await expect(mark('Predeterminado', 'synced')).toBeExisting()
+    await expect(mark(engineText('defaults.profile'), 'synced')).toBeExisting()
     await expect($('[data-sidebar-cloud="synced"]')).toBeDisplayed()
     await expect($('[data-sidebar-sync]')).not.toBeExisting()
-    await expect(button('Parar la sincronización')).toBeDisplayed()
+    await expect(button(t('settings.cloud.stop'))).toBeDisplayed()
     await shot('cloud-signed-in')
   })
 
   it('marks what changed here and uploads it with the sync button', async () => {
-    const id = await idOf('Predeterminado')
+    const id = await idOf(engineText('defaults.profile'))
     await engine('rename_profile', { profile: id, name: 'Editado' })
     await expect(mark('Editado', 'pending')).toBeExisting()
     await expect($('[data-sidebar-cloud="pending"]')).toBeDisplayed()
@@ -172,26 +173,26 @@ describe('the cloud', () => {
   it('deletes a synced profile here only and brings it back', async () => {
     const id = await idOf('Nuevo de otro equipo')
     await openMenu('Nuevo de otro equipo')
-    await menuItem('Eliminar').click()
-    const ask = dialog('¿Eliminar «Nuevo de otro equipo»?')
+    await menuItem(t('shell.profiles.menu.delete')).click()
+    const ask = dialog(t('shell.profiles.deleteTitle', { name: 'Nuevo de otro equipo' }))
     await expect(ask).toBeDisplayed()
     await shot('cloud-delete')
-    await button('Solo en este equipo', ask).click()
+    await button(t('shell.profiles.deleteHere'), ask).click()
     await until(async () => !(await names()).includes('Nuevo de otro equipo'), 'the profile was not deleted here')
 
     await syncNow()
     expect(cloudName(id)).toBe('Nuevo de otro equipo')
     expect((await status()).elsewhere.map(p => p.name)).toEqual(['Nuevo de otro equipo'])
-    await expect($('//section[.//h2[normalize-space()="En el cloud, no en este equipo"]]')).toHaveText(expect.stringContaining('Nuevo de otro equipo'))
-    await clickOn(button('Traer a este equipo'))
+    await expect($(`//section[.//h2[normalize-space()="${t('settings.cloud.elsewhere')}"]]`)).toHaveText(expect.stringContaining('Nuevo de otro equipo'))
+    await clickOn(button(t('settings.cloud.bringBack')))
     await until(async () => (await names()).includes('Nuevo de otro equipo'), 'the profile did not come back')
   })
 
   it('deletes a synced profile on every computer', async () => {
     const id = await idOf('Nuevo de otro equipo')
     await openMenu('Nuevo de otro equipo')
-    await menuItem('Eliminar').click()
-    await button('En todos los equipos', dialog('¿Eliminar «Nuevo de otro equipo»?')).click()
+    await menuItem(t('shell.profiles.menu.delete')).click()
+    await button(t('shell.profiles.deleteEverywhere'), dialog(t('shell.profiles.deleteTitle', { name: 'Nuevo de otro equipo' }))).click()
     await until(async () => !(await names()).includes('Nuevo de otro equipo'), 'the profile was not deleted')
     await $('[data-sidebar-sync]').waitForDisplayed({ timeout: SYNC_WAIT, timeoutMsg: 'the deletion was not pending' })
     await syncButton()
@@ -202,10 +203,10 @@ describe('the cloud', () => {
   it('keeps a profile here only, with or without the copy of the others', async () => {
     const id = await idOf('Desde otro equipo')
     await openMenu('Desde otro equipo')
-    await menuItem('Desactivar sincronización cloud…').click()
-    const ask = dialog('¿Dejar «Desde otro equipo» solo en este equipo?')
+    await menuItem(t('shell.profiles.menu.local')).click()
+    const ask = dialog(t('shell.profiles.localTitle', { name: 'Desde otro equipo' }))
     await expect(ask).toBeDisplayed()
-    await button('Que se queden su copia', ask).click()
+    await button(t('shell.profiles.localKeepCloud'), ask).click()
     await expect(mark('Desde otro equipo', 'local')).toBeExisting()
     await shot('cloud-local')
     await syncNow()
@@ -213,7 +214,7 @@ describe('the cloud', () => {
     expect((await status()).elsewhere).toEqual([])
 
     await openMenu('Desde otro equipo')
-    await menuItem('Activar sincronización cloud').click()
+    await menuItem(t('shell.profiles.menu.sync')).click()
     await until(async () => !(await state()).profiles.find(p => p.id === id)!.local, 'the profile is still local')
     await engine('rename_profile', { profile: id, name: 'Vuelve al cloud' })
     await syncNow()
@@ -221,8 +222,8 @@ describe('the cloud', () => {
     await expect(mark('Vuelve al cloud', 'synced')).toBeExisting()
 
     await openMenu('Vuelve al cloud')
-    await menuItem('Desactivar sincronización cloud…').click()
-    await button('Quitarlo de los demás', dialog('¿Dejar «Vuelve al cloud» solo en este equipo?')).click()
+    await menuItem(t('shell.profiles.menu.local')).click()
+    await button(t('shell.profiles.localRemoveCloud'), dialog(t('shell.profiles.localTitle', { name: 'Vuelve al cloud' }))).click()
     await expect(mark('Vuelve al cloud', 'local')).toBeExisting()
     await syncNow()
     expect(cloud.head(id)!.deleted).toBe(true)
@@ -244,8 +245,8 @@ describe('the cloud', () => {
     cloud.full = true
     await engine('set_device', { device: (await state()).device_id, settings: { brightness: 33, sleep_minutes: 0 } })
     await cloudTab()
-    await clickOn(button('Sincronizar ahora'))
-    await until(async () => (await status()).problem?.includes('lleno') ?? false, 'the full account was not shown')
+    await clickOn(button(t('settings.cloud.syncNow')))
+    await until(async () => (await status()).problem === engineText('cloud.problems.full'), 'the full account was not shown')
     await expect($('[data-sidebar-cloud="problem"]')).toBeDisplayed()
     await shot('cloud-full')
     cloud.full = false
@@ -262,7 +263,7 @@ describe('the cloud', () => {
     await syncNow()
     expect(await pluginHere()).toBe(true)
     expect((await status()).missing_plugins).toEqual([{ id: 'com.someone.from.file', name: 'Desde un fichero', reason: 'from_file' }])
-    await expect($('[data-missing-plugin="com.someone.from.file"]')).toHaveText(expect.stringContaining('instálalo aquí a mano'))
+    await expect($('[data-missing-plugin="com.someone.from.file"]')).toHaveText(expect.stringContaining(t('settings.cloud.missingReasons.from_file')))
     await shot('cloud-missing-plugin')
 
     await engine('uninstall_plugin', { id: PLUGIN })
@@ -276,19 +277,19 @@ describe('the cloud', () => {
 
   it('stops and resumes syncing', async () => {
     await cloudTab()
-    await clickOn(button('Parar la sincronización'))
+    await clickOn(button(t('settings.cloud.stop')))
     await until(async () => (await status()).paused, 'the sync did not stop')
-    await expect(button('Reanudar')).toBeDisplayed()
-    await clickOn(button('Reanudar'))
+    await expect(button(t('settings.cloud.resume'))).toBeDisplayed()
+    await clickOn(button(t('settings.cloud.resume')))
     await until(async () => !(await status()).paused, 'the sync did not resume')
   })
 
   it('disconnects and, connected again, lets the user choose what to keep', async () => {
     await cloudTab()
-    await clickOn(button('Desconectar'))
+    await clickOn(button(t('settings.cloud.signOutButton')))
     await until(async () => !(await status()).signed_in, 'the computer did not disconnect')
     expect([...cloud.tokens.values()].every(t => t.revoked)).toBe(true)
-    await expect($('[data-sidebar-account]')).toHaveText(expect.stringContaining('Conectar'))
+    await expect($('[data-sidebar-account]')).toHaveText(expect.stringContaining(t('shell.sidebar.connect')))
     await expect($('[data-profile-cloud="synced"]')).not.toBeExisting()
     await expect(mark('Vuelve al cloud', 'local')).toBeExisting()
 
@@ -296,11 +297,11 @@ describe('the cloud', () => {
     const there = randomUUID()
     cloud.push(there, 'profile', { parent: null, editedAt: new Date().toISOString(), deleted: false, content: profileFromElsewhere(there, 'Solo en el cloud') })
 
-    await clickOn(button('Conectar'))
-    const join = dialog('El cloud ya tiene perfiles')
+    await clickOn(button(t('settings.cloud.signIn')))
+    const join = dialog(t('cloudJoin.title'))
     await join.waitForDisplayed({ timeout: SYNC_WAIT })
     await shot('cloud-join')
-    await button('Juntar los dos', join).click()
+    await button(t('cloudJoin.merge'), join).click()
     await until(async () => (await names()).includes('Solo en el cloud'), 'the cloud\'s profiles did not come')
     expect(await names()).toEqual(['Vuelve al cloud', 'Solo en el cloud'])
     expect(cloud.head(local)!.deleted).toBe(true)

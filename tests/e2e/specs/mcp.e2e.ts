@@ -1,6 +1,7 @@
 import { createServer, request } from 'node:http'
 import { $, $$, browser, expect } from '@wdio/globals'
 import { KEY_COUNT, MCP_PORT, STORE_PORT, button, engine, homePage, named, node, shot, state } from '../helpers'
+import { t } from '../../texts'
 
 const URL = `http://127.0.0.1:${MCP_PORT}/mcp`
 const MASK = '•'.repeat(16)
@@ -101,7 +102,7 @@ async function openDialog() {
 }
 
 async function closeDialog() {
-  await button('Cerrar', $('[data-mcp-dialog]')).click()
+  await button(t('mcp.close'), $('[data-mcp-dialog]')).click()
   await $('[data-mcp-dialog]').waitForExist({ reverse: true })
 }
 
@@ -113,7 +114,7 @@ async function expandToken() {
 /** The token the dialog shows once revealed. */
 async function shownToken() {
   if ((await tokenInput().getValue()) === MASK) {
-    await named('Mostrar el token').click()
+    await named(t('mcp.token.show')).click()
   }
   await browser.waitUntil(async () => (await tokenInput().getValue()) !== MASK, { timeoutMsg: 'the token was not shown' })
   return await tokenInput().getValue()
@@ -134,10 +135,10 @@ describe('the MCP server for AI assistants', () => {
 
   it('is off until the user turns it on', async () => {
     await expect(sidebar()).toHaveAttribute('data-mcp-state', 'off')
-    await expect(sidebar()).toHaveText(expect.stringContaining('IA · MCP'))
+    await expect(sidebar()).toHaveText(expect.stringContaining(t('shell.sidebar.mcp')))
     await openDialog()
     await expect(status()).toHaveAttribute('data-mcp-state', 'off')
-    await expect(status()).toHaveText('Apagado. Ningún asistente puede conectarse.')
+    await expect(status()).toHaveText(t('mcp.status.off'))
     await expect($('[data-mcp-switch]')).toHaveAttribute('aria-checked', 'false')
     await expect($('[data-mcp-token-toggle]')).not.toBeExisting()
     await expect(tokenInput()).not.toBeExisting()
@@ -149,11 +150,11 @@ describe('the MCP server for AI assistants', () => {
   it('turns on and shows how to connect each assistant, the token hidden', async () => {
     await $('[data-mcp-switch]').click()
     await expect(status()).toHaveAttribute('data-mcp-state', 'running')
-    await expect(status()).toHaveText(`Activo en ${URL}`)
+    await expect(status()).toHaveText(t('mcp.status.running', { url: URL }))
     await expect(sidebar()).toHaveAttribute('data-mcp-state', 'running')
 
     const tabs = await $$('[data-mcp-assistant]').map(tab => tab.getText())
-    expect(tabs).toEqual(['Claude Code', 'Codex CLI', 'Gemini CLI', 'Claude Desktop', 'Cursor', 'VS Code', 'Otro'])
+    expect(tabs).toEqual(['Claude Code', 'Codex CLI', 'Gemini CLI', 'Claude Desktop', 'Cursor', 'VS Code', t('mcp.setup.other')])
     const snippet = $('[data-mcp-snippet="command"]')
     await expect(snippet).toHaveText(expect.stringContaining(`claude mcp add --transport http --scope user taurilanzi ${URL}`))
     await expect(snippet).toHaveText(expect.stringContaining(`Authorization: Bearer ${MASK}`))
@@ -166,7 +167,7 @@ describe('the MCP server for AI assistants', () => {
     token = await shownToken()
     expect(token).toMatch(/^[0-9a-f]{64}$/)
     await expect(snippet).toHaveText(expect.stringContaining(`Authorization: Bearer ${token}`))
-    await expect(named('Ocultar el token')).toBeDisplayed()
+    await expect(named(t('mcp.token.hide'))).toBeDisplayed()
 
     await $('[data-mcp-assistant="cursor"]').click()
     await expect($('[data-mcp-snippet="config"]')).toHaveText(expect.stringContaining(`"url": "${URL}"`))
@@ -211,9 +212,9 @@ describe('the MCP server for AI assistants', () => {
     expect(homePage(after).keys[free]?.actions[0]).toMatchObject({ type: 'open_page', page: scenes })
 
     const toast = $('[data-toast]')
-    await expect(toast).toHaveText(expect.stringContaining('La IA ha cambiado la configuración'))
+    await expect(toast).toHaveText(expect.stringContaining(t('mcp.notice.edited')))
     const undo = toast.$('[data-toast-action]')
-    await expect(undo).toHaveText('Deshacer')
+    await expect(undo).toHaveText(t('mcp.notice.undo'))
     await shot('mcp-edited')
     await undo.click()
 
@@ -237,7 +238,7 @@ describe('the MCP server for AI assistants', () => {
     expect(said).toContain('Contador')
 
     await $('[data-store-dialog]').waitForDisplayed()
-    await expect($('[data-store-recommended]')).toHaveText('Tu asistente de IA te recomienda Contador.')
+    await expect($('[data-store-recommended]')).toHaveText(t('mcp.recommended', { name: 'Contador' }))
     await $(`[data-store-plugin="${STORE_PLUGIN}"]`).waitForDisplayed({ timeout: 15_000 })
     await expect($('[data-store-details]')).toHaveText(expect.stringContaining('Contador'))
     await shot('mcp-recommended')
@@ -251,9 +252,9 @@ describe('the MCP server for AI assistants', () => {
     await $('[data-mcp-regenerate]').click()
     const confirm = $('[data-mcp-regenerate-confirm]')
     await confirm.waitForDisplayed()
-    await expect(confirm).toHaveText(expect.stringContaining('¿Generar un token nuevo?'))
+    await expect(confirm).toHaveText(expect.stringContaining(t('mcp.token.confirmTitle')))
     await shot('mcp-regenerate')
-    await button('Generar otro', confirm).click()
+    await button(t('mcp.token.confirm'), confirm).click()
     await confirm.waitForExist({ reverse: true })
 
     const old = token

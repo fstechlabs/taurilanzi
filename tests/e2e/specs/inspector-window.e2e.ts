@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { $, browser, expect } from '@wdio/globals'
 import type { PluginCatalog } from '../../../src-nuxt/app/ipc/bindings'
-import { KEY_COUNT, clickOn, engine, homePage, inInspector, inspectorOpen, node, saved, state } from '../helpers'
+import { KEY_COUNT, clickOn, engine, homePage, inInspector, inspectorOpen, node, saved, state, fixtureTexts } from '../helpers'
+import { t } from '../../texts'
 
 const PLUGIN = 'com.taurilanzi.e2e.page'
 const READ = `${PLUGIN}.read`
@@ -13,7 +14,7 @@ async function catalog() {
 }
 
 async function key(index: number) {
-  return node(homePage(await state()).name).$(`button[aria-label="Tecla ${index + 1}"]`)
+  return node(homePage(await state()).name).$(`button[aria-label="${t('dock.key.label', { n: index + 1 })}"]`)
 }
 
 describe('the window of a plugin\'s settings', () => {
@@ -48,7 +49,7 @@ describe('the window of a plugin\'s settings', () => {
   })
 
   it('leaves the plugin\'s website in the type of the key', async () => {
-    await expect($('[data-plugin-website]')).toHaveText('Página de Página compartida')
+    await expect($('[data-plugin-website]')).toHaveText(t('actions.pluginInspector.website', { name: fixtureTexts(`${PLUGIN}.ulanziPlugin`).Name }))
   })
 
   it('closes when another key is chosen, and opens again from the type of the key', async () => {

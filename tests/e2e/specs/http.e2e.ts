@@ -12,7 +12,9 @@ import {
   saved,
   shot,
   state,
+  unsaved,
 } from '../helpers'
+import { pieces, t } from '../../texts'
 
 interface Received {
   method: string
@@ -71,17 +73,17 @@ describe('the HTTP request action', () => {
   it('builds a POST with headers and a JSON body in its own dialog', async () => {
     await newKey(homeName, index, 'http')
     await expect($('[data-action-dialog]')).toBeDisplayed()
-    await expect($('[data-save-status]')).toHaveText(expect.stringContaining('escribe la dirección'))
+    await expect($('[data-save-status]')).toHaveText(expect.stringContaining(unsaved('actions.http.errors.noAddress')))
 
-    await chooseOption('Método', 'POST')
-    await fill($('[aria-label="Dirección de la petición"]'), `${base}/api/luz?x=1`)
-    await button('Añadir cabecera').click()
-    await fill($('[aria-label="Nombre de la cabecera 1"]'), 'Authorization')
-    await fill($('[aria-label="Valor de la cabecera 1"]'), 'Bearer abc')
-    await clickOn($('//*[@aria-label="Tipo de cuerpo"]//button[normalize-space()="JSON"]'))
-    await $('[aria-label="Cuerpo JSON"]').setValue('{"on": tru')
-    await expect($('[data-save-status]')).toHaveText(expect.stringContaining('JSON válido'))
-    await $('[aria-label="Cuerpo JSON"]').setValue('{"on": true}')
+    await chooseOption(t('actions.http.method'), 'POST')
+    await fill($(`[aria-label="${t('actions.http.url')}"]`), `${base}/api/luz?x=1`)
+    await button(t('actions.http.addHeader')).click()
+    await fill($(`[aria-label="${t('actions.http.headerName', { n: 1 })}"]`), 'Authorization')
+    await fill($(`[aria-label="${t('actions.http.headerValue', { n: 1 })}"]`), 'Bearer abc')
+    await clickOn($(`//*[@aria-label="${t('actions.http.bodyKind')}"]//button[normalize-space()="${t('actions.http.bodyKinds.json')}"]`))
+    await $(`[aria-label="${t('actions.http.jsonBody')}"]`).setValue('{"on": tru')
+    await expect($('[data-save-status]')).toHaveText(expect.stringContaining(unsaved('actions.http.errors.json')))
+    await $(`[aria-label="${t('actions.http.jsonBody')}"]`).setValue('{"on": true}')
     await saved()
 
     expect((await storedKey(index))!.kind).toBe('action')
@@ -100,7 +102,7 @@ describe('the HTTP request action', () => {
   })
 
   it('tries the request from the editor and shows the answer', async () => {
-    await button('Probar petición').click()
+    await button(t('actions.http.try')).click()
     const answer = $('[data-http-answer]')
     await expect(answer).toBeDisplayed()
     await expect(answer).toHaveText(expect.stringContaining('200 OK'))
@@ -109,7 +111,7 @@ describe('the HTTP request action', () => {
     expect(last.headers.authorization).toBe('Bearer abc')
     expect(last.headers['content-type']).toBe('application/json')
     await shot('http-answer')
-    await button('Hecho').click()
+    await button(t('actions.details.done')).click()
     await $('[data-action-dialog]').waitForExist({ reverse: true })
     await expect($('[data-key-type]')).toHaveText(expect.stringContaining(`POST ${base}/api/luz?x=1`))
     await shot('http-summary')
@@ -118,22 +120,22 @@ describe('the HTTP request action', () => {
   it('sends it when the key is pressed and shows how it went on the key', async () => {
     const before = await keyImage(index)
     const count = received.length
-    await button('Probar tecla').waitForEnabled()
-    await button('Probar tecla').click()
+    await button(t('editor.inspector.tryKey')).waitForEnabled()
+    await button(t('editor.inspector.tryKey')).click()
     await browser.waitUntil(async () => received.length > count, { timeoutMsg: 'the key did not send the request' })
     await browser.waitUntil(async () => (await keyImage(index)) !== before, { timeout: 1000, timeoutMsg: 'the key did not show the result' })
     await browser.waitUntil(async () => (await keyImage(index)) === before, { timeout: 4000, timeoutMsg: 'the result did not go away' })
   })
 
   it('shows a failing answer and sends a form', async () => {
-    await button('Configurar Petición HTTP').click()
+    await button(t('editor.type.configureLabel', { name: t('actions.catalog.entries.http.name') })).click()
     await expect($('[data-action-dialog]')).toBeDisplayed()
-    await fill($('[aria-label="Dirección de la petición"]'), `${base}/fail`)
-    await clickOn($('//*[@aria-label="Tipo de cuerpo"]//button[normalize-space()="Formulario"]'))
-    await fill($('[aria-label="Nombre del campo 1"]'), 'nombre del campo')
-    await fill($('[aria-label="Valor del campo 1"]'), 'ñ & más')
+    await fill($(`[aria-label="${t('actions.http.url')}"]`), `${base}/fail`)
+    await clickOn($(`//*[@aria-label="${t('actions.http.bodyKind')}"]//button[normalize-space()="${t('actions.http.bodyKinds.form')}"]`))
+    await fill($(`[aria-label="${t('actions.http.fieldName', { n: 1 })}"]`), 'nombre del campo')
+    await fill($(`[aria-label="${t('actions.http.fieldValue', { n: 1 })}"]`), 'ñ & más')
     await saved()
-    await button('Probar petición').click()
+    await button(t('actions.http.try')).click()
     await expect($('[data-http-answer]')).toHaveText(expect.stringContaining('500 Internal Server Error'))
     const last = received.at(-1)!
     expect(last.body).toBe('nombre+del+campo=%C3%B1+%26+m%C3%A1s')
@@ -142,9 +144,11 @@ describe('the HTTP request action', () => {
   })
 
   it('says why a request could not be made', async () => {
-    await fill($('[aria-label="Dirección de la petición"]'), 'http://127.0.0.1:9/nadie')
+    await fill($(`[aria-label="${t('actions.http.url')}"]`), 'http://127.0.0.1:9/nadie')
     await saved()
-    await button('Probar petición').click()
-    await expect($('[data-http-error]')).toHaveText(expect.stringContaining('No se pudo hacer la petición'))
+    await button(t('actions.http.try')).click()
+    for (const piece of pieces('actions.http.failed')) {
+      await expect($('[data-http-error]')).toHaveText(expect.stringContaining(piece))
+    }
   })
 })

@@ -5,6 +5,7 @@ import * as color from '../../src-nuxt/app/lib/color'
 import * as hass from '../../src-nuxt/app/lib/actions/hass'
 import * as http from '../../src-nuxt/app/lib/actions/http'
 import * as obs from '../../src-nuxt/app/lib/actions/obs'
+import { t } from '../texts'
 
 // useKeyEditor relies on Nuxt's `~` alias and auto-imports, which bun does not provide.
 Object.assign(globalThis, { toRaw })
@@ -200,7 +201,7 @@ test('what the key is runs before its other actions, in both states', () => {
 test('the action the key is counts when only one may move the dock', () => {
   const draft = draftFromKey(plain({ kind: 'action', actions: [{ type: 'back' }, { type: 'home' }] }))
   expect(draft.main).toEqual({ type: 'back' })
-  expect(keyDraftError(draft)).toBe('Una tecla solo puede mover el dock una vez')
+  expect(keyDraftError(draft)).toBe(t('editor.validation.oneNavigation'))
   draft.actions = [url]
   expect(keyDraftError(draft)).toBeNull()
 })

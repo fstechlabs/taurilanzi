@@ -416,7 +416,7 @@ mod tests {
         assert_eq!(names_on(&setup.engine, FIRST_DOCK), ["Mesa"]);
         assert_eq!(
             names_on(&setup.engine, other),
-            ["Mesa", "Mesa (copia)"],
+            ["Mesa".to_owned(), trf!("profiles.copy", name = "Mesa")],
             "a name of its own on the other dock"
         );
         let copied = setup.engine.config.profile(copy).unwrap();

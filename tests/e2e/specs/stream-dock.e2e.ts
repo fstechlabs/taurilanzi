@@ -1,11 +1,14 @@
 import { join } from 'node:path'
 import { $, browser, expect } from '@wdio/globals'
 import type { PluginCatalog } from '../../../src-nuxt/app/ipc/bindings'
-import { KEY_COUNT, button, clickOn, engine, homePage, inInspector, inspectorOpen, node, saved, shot, state } from '../helpers'
+import { KEY_COUNT, button, clickOn, engine, homePage, inInspector, inspectorOpen, node, saved, shot, state, fixtureTexts } from '../helpers'
+import { LANGUAGE, t } from '../../texts'
 
 const PLUGIN = 'com.taurilanzi.streamdock'
 const COUNT = `${PLUGIN}.count`
 const FIXTURE = join(import.meta.dirname, '..', 'fixtures', `${PLUGIN}.sdPlugin`)
+
+const TEXTS = fixtureTexts(`${PLUGIN}.sdPlugin`)
 
 async function catalog() {
   return await engine<PluginCatalog>('plugin_catalog')
@@ -58,21 +61,21 @@ describe('plugins made for Mirabox\'s Stream Dock', () => {
     }
   })
 
-  it('lists the plugin by its folder, in Spanish and running', async () => {
+  it('lists the plugin by its folder, in the app\'s language and running', async () => {
     const entry = $(`[data-plugin="${PLUGIN}"]`)
     await entry.waitForDisplayed({ timeout: 10_000 })
-    await expect(entry).toHaveText('Contador Stream Dock')
+    await expect(entry).toHaveText(TEXTS.Name)
     await entry.click()
     const details = $('[data-plugin-dialog]')
-    await expect(details).toHaveText(expect.stringContaining('Contar'))
-    await expect(details.$('[data-plugin-runtime]')).toHaveText('Node.js')
-    await expect(details.$('[data-plugin-status]')).toHaveText('En marcha')
+    await expect(details).toHaveText(expect.stringContaining(TEXTS[COUNT]?.Name ?? TEXTS.Actions[0]!.Name))
+    await expect(details.$('[data-plugin-runtime]')).toHaveText(t('plugins.runtime.node'))
+    await expect(details.$('[data-plugin-status]')).toHaveText(t('plugins.status.running'))
     await browser.keys('Escape')
     await details.waitForExist({ reverse: true })
   })
 
   it('turns a key of another type into its action, with the settings of the manifest', async () => {
-    await clickOn(node(homePage(await state()).name).$(`button[aria-label="Tecla ${index + 1}"]`))
+    await clickOn(node(homePage(await state()).name).$(`button[aria-label="${t('dock.key.label', { n: index + 1 })}"]`))
     await $('[data-change-type]').click()
     await $(`[data-section="plugin:${PLUGIN}"]`).click()
     await $(`[data-entry="plugin:${COUNT}"]`).click()
@@ -80,15 +83,15 @@ describe('plugins made for Mirabox\'s Stream Dock', () => {
     await saved()
     expect(await storedAction(index)).toMatchObject({ type: 'plugin', action: COUNT, settings: { step: 1 } })
     await until(async () => ((await storedAction(index))?.settings as { inspector?: string })?.inspector === 'conectado', 'the inspector did not finish')
-    expect((await storedAction(index))?.settings).toMatchObject({ step: 1, inspector: 'conectado', language: 'es', pong: 7, column: index % 5 })
+    expect((await storedAction(index))?.settings).toMatchObject({ step: 1, inspector: 'conectado', language: LANGUAGE, pong: 7, column: index % 5 })
     await inInspector(() => shot('stream-dock-inspector'))
   })
 
   it('sends presses to the plugin and draws what it answers', async () => {
     const before = await keyImage(index)
     for (let press = 1; press <= 2; press++) {
-      await button('Probar tecla').waitForEnabled()
-      await button('Probar tecla').click()
+      await button(t('editor.inspector.tryKey')).waitForEnabled()
+      await button(t('editor.inspector.tryKey')).click()
       await until(async () => ((await storedAction(index))?.settings as { count?: number })?.count === press, `press ${press} did not reach the plugin`)
     }
     expect(await keyImage(index)).not.toBe(before)

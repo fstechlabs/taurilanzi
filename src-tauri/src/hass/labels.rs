@@ -114,7 +114,7 @@ mod tests {
         );
         assert_eq!(
             state(&data, "light.a", &entity("unavailable", json!({}))),
-            "No disponible"
+            tr!("hass.states.unavailable")
         );
         let climate = entity("heat", json!({}));
         assert_eq!(

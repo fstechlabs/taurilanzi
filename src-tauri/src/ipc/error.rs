@@ -103,7 +103,7 @@ mod tests {
     fn the_window_is_told_why_in_its_language() {
         let refused = IpcError::from(CommandError::OnlyProfile);
         assert!(matches!(refused.kind, ErrorKind::Conflict));
-        assert!(refused.message.contains("cópialo"), "{}", refused.message);
+        assert_eq!(refused.message, tr!("errors.onlyProfile"));
 
         let within = IpcError::from(CommandError::Change {
             at: 1,
@@ -111,7 +111,7 @@ mod tests {
         });
         assert_eq!(
             within.message,
-            "Cambio 2: La página de inicio no se puede eliminar."
+            trf!("errors.change", at = 2, reason = tr!("errors.deleteHome"))
         );
         assert_eq!(
             CommandError::DeleteHome.to_string(),

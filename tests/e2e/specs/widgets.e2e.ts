@@ -16,8 +16,10 @@ import {
   shot,
   state,
 } from '../helpers'
+import { engineText, t } from '../../texts'
 
 const WIDE_KEY = 13
+const HOME = engineText('defaults.homePage')
 const PREVIEW = 'aside img[src^="deck://localhost/preview/"]'
 
 async function wideLayers(): Promise<LayerConfig[]> {
@@ -30,7 +32,8 @@ async function widget(): Promise<Widget | undefined> {
 }
 
 async function toggle(name: string) {
-  const item = $(`//button[@aria-label="Vista" or ancestor::*[@aria-label="Vista"]][normalize-space()="${name}"]`)
+  const view = t('widgets.fields.view')
+  const item = $(`//button[@aria-label="${view}" or ancestor::*[@aria-label="${view}"]][normalize-space()="${name}"]`)
   await item.scrollIntoView({ block: 'center' })
   await clickOn(item)
 }
@@ -51,8 +54,8 @@ async function keyImageSize() {
 
 describe('live content on the wide key', () => {
   before(async () => {
-    await clickOn(node('Inicio').$(`button[aria-label="Tecla ${WIDE_KEY + 1}"]`))
-    await expect($('//*[normalize-space()="Ventana ancha · Inicio"]')).toBeDisplayed()
+    await clickOn(node(HOME).$(`button[aria-label="${t('dock.key.label', { n: WIDE_KEY + 1 })}"]`))
+    await expect($(`//*[normalize-space()="${t('editor.inspector.wideKey')} · ${HOME}"]`)).toBeDisplayed()
   })
 
   it('makes the key a clock under its text and keeps the preview ticking', async () => {
@@ -63,7 +66,7 @@ describe('live content on the wide key', () => {
     expect((await wideLayers()).map(l => l.type)).toEqual(['widget', 'text'])
     expect(await widget()).toMatchObject({ kind: 'digital_clock', seconds: false, hour12: false })
 
-    const toggleSeconds = $('[aria-label="Mostrar los segundos"]')
+    const toggleSeconds = $(`[aria-label="${t('widgets.fields.showSeconds')}"]`)
     await toggleSeconds.scrollIntoView({ block: 'center' })
     await toggleSeconds.click()
     await saved()
@@ -79,18 +82,18 @@ describe('live content on the wide key', () => {
   })
 
   it('shows the system monitor as a graph over a period typed in minutes', async () => {
-    await expect($('[aria-label="Información en vivo"]')).not.toBeExisting()
+    await expect($(`[aria-label="${t('widgets.fields.live')}"]`)).not.toBeExisting()
     await done()
     await chooseType('widget:system_monitor')
     await settingsDialog()
     await saved()
     expect(await widget()).toMatchObject({ kind: 'system_monitor', graph: false })
 
-    await toggle('Gráfica')
+    await toggle(t('widgets.fields.graph'))
     await saved()
     expect(await widget()).toMatchObject({ kind: 'system_monitor', graph: true, minutes: 5 })
 
-    const minutes = $('[aria-label="Minutos de la gráfica"]')
+    const minutes = $(`[aria-label="${t('widgets.fields.graphMinutes')}"]`)
     await fill(minutes, '90')
     await saved()
     expect(await widget()).toMatchObject({ graph: true, minutes: 90 })
@@ -101,7 +104,7 @@ describe('live content on the wide key', () => {
     expect(await widget()).toMatchObject({ minutes: 1440 })
     await shot('widget-monitor-graph')
 
-    await toggle('Barras')
+    await toggle(t('widgets.fields.bars'))
     await saved()
     expect(await widget()).toMatchObject({ graph: false })
   })
@@ -117,7 +120,7 @@ describe('live content on the wide key', () => {
     await chooseType('widget:network')
     await settingsDialog()
     await saved()
-    await toggle('Gráfica')
+    await toggle(t('widgets.fields.graph'))
     await saved()
     expect(await widget()).toMatchObject({ kind: 'network', graph: true, minutes: 5 })
     expect(await keyImageSize()).toEqual([452, 196])
@@ -128,8 +131,8 @@ describe('live content on the wide key', () => {
     await done()
     await chooseType('widget:countdown')
     await settingsDialog()
-    await fill($('[aria-label="Fecha y hora de la cuenta atrás"]'), '2099-12-31T23:59')
-    await fill($('[aria-label="Etiqueta de la cuenta atrás"]'), 'Fin de siglo')
+    await fill($(`[aria-label="${t('widgets.fields.countdownTarget')}"]`), '2099-12-31T23:59')
+    await fill($(`[aria-label="${t('widgets.fields.countdownLabel')}"]`), 'Fin de siglo')
     await saved()
     expect(await widget()).toMatchObject({ kind: 'countdown', target: '2099-12-31T23:59', label: 'Fin de siglo' })
   })
@@ -142,28 +145,28 @@ describe('live content on the wide key', () => {
     await saved()
     expect(homePage(await state()).keys[WIDE_KEY]!.kind).toBe('carousel')
     expect(await kinds()).toEqual(['digital_clock', 'calendar'])
-    await expect($('[data-key-type-name]')).toHaveText('Carrusel')
+    await expect($('[data-key-type-name]')).toHaveText(t('actions.catalog.entries.carousel.name'))
 
-    await clickOn($('//button[@role="tab"][normalize-space()="2. Calendario"]'))
-    await chooseOption('Información en vivo', 'Fase lunar')
+    await clickOn($(`//button[@role="tab"][normalize-space()="2. ${t('widgets.kinds.calendar')}"]`))
+    await chooseOption(t('widgets.fields.live'), t('widgets.kinds.moon'))
     await saved()
     expect(await kinds()).toEqual(['digital_clock', 'moon'])
-    await clickOn(button('Añadir otra información en vivo'))
+    await clickOn(button(t('widgets.fields.addLabel')))
     await saved()
     expect(await kinds()).toHaveLength(3)
     await expect($$('[data-widget-tab]')).toBeElementsArrayOfSize(3)
     await shot('widget-carousel')
 
-    await clickOn($('[aria-label="Información en vivo"]'))
-    await expect($('//*[@role="option"][normalize-space()="Temporizador"][@data-disabled]')).toExist()
+    await clickOn($(`[aria-label="${t('widgets.fields.live')}"]`))
+    await expect($(`//*[@role="option"][normalize-space()="${t('widgets.kinds.timer')}"][@data-disabled]`)).toExist()
     await browser.keys(Key.Escape)
-    await clickOn($$('[data-widget-tab] button[aria-label^="Quitar"]')[2]!)
+    await clickOn($$('[data-widget-tab] button:not([role="tab"])')[2]!)
     await saved()
     expect(await kinds()).toEqual(['digital_clock', 'moon'])
     await done()
 
     const clock = await keyImage()
-    await clickOn(button('Probar tecla'))
+    await clickOn(button(t('editor.inspector.tryKey')))
     await browser.waitUntil(async () => (await keyImage()) !== clock, {
       timeout: 4000,
       timeoutMsg: 'a press did not move on to the moon',
@@ -172,11 +175,11 @@ describe('live content on the wide key', () => {
 
     await $('[data-configure-type]').click()
     await settingsDialog()
-    await clickOn(button('Quitar Fase lunar'))
+    await clickOn(button(t('widgets.fields.removeWidget', { name: t('widgets.kinds.moon') })))
     await saved()
     expect(await kinds()).toEqual(['digital_clock'])
     await expect($$('[data-widget-tab]')).toBeElementsArrayOfSize(1)
-    await expect($$('[data-widget-tab] button[aria-label^="Quitar"]')).toBeElementsArrayOfSize(0)
+    await expect($$('[data-widget-tab] button:not([role="tab"])')).toBeElementsArrayOfSize(0)
   })
 
   it('leaves the rest of the key when it changes type', async () => {
@@ -185,6 +188,6 @@ describe('live content on the wide key', () => {
     await saved()
     expect(homePage(await state()).keys[WIDE_KEY]!.kind).toBe('basic')
     expect((await wideLayers()).map(l => l.type)).toEqual(['text'])
-    await expect(button('Vaciar tecla')).toBeDisplayed()
+    await expect(button(t('editor.inspector.clearKey'))).toBeDisplayed()
   })
 })

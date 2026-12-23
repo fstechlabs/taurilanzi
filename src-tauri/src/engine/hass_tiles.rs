@@ -566,9 +566,13 @@ mod tests {
             json!({ "current_temperature": 21.3, "temperature": 22, "hvac_action": "heating", "current_humidity": 48 }),
         );
         let tile = tile(&data, "climate.salon", &hvac, Timestamp::now());
-        assert_eq!(tile.value, "21,3");
-        assert_eq!(tile.detail.as_deref(), Some("→ 22°"));
-        assert_eq!(tile.extra.as_deref(), Some("heating · Humedad 48 %"));
+        assert_eq!(
+            tile.value,
+            format!("21{}3", tr!("widgets.decimalSeparator"))
+        );
+        assert_eq!(tile.detail, Some(trf!("hass.tiles.target", value = "22°")));
+        let humidity = trf!("hass.tiles.humidity", value = "48 %");
+        assert_eq!(tile.extra, Some(format!("heating · {humidity}")));
         assert_eq!(tile.color, Some(ORANGE));
     }
 

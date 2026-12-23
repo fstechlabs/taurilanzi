@@ -707,11 +707,12 @@ mod tests {
 
     #[test]
     fn numbers_read_as_home_assistant_shows_them() {
+        let with_decimal = |text: &str| text.replace('.', tr!("widgets.decimalSeparator"));
         assert_eq!(number(21.0, None), "21");
-        assert_eq!(number(21.5, None), "21,5");
-        assert_eq!(number(21.333_33, None), "21,33");
-        assert_eq!(number(1234.56, None), "1234,6");
-        assert_eq!(number(21.0, Some(1)), "21,0");
+        assert_eq!(number(21.5, None), with_decimal("21.5"));
+        assert_eq!(number(21.333_33, None), with_decimal("21.33"));
+        assert_eq!(number(1234.56, None), with_decimal("1234.6"));
+        assert_eq!(number(21.0, Some(1)), with_decimal("21.0"));
         assert_eq!(number(-0.001, Some(0)), "0");
     }
 

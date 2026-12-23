@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { t } from '../../src-nuxt/app/lib/i18n'
 import { ASSISTANTS, clientName, snippets, timeAgo, tokenVariable } from '../../src-nuxt/app/lib/mcp'
+import { LANGUAGE, t } from '../texts'
 
 const connection = {
   url: 'http://127.0.0.1:47833/mcp',
@@ -64,13 +64,14 @@ test('assistants are named from their User-Agent', () => {
 
 test('how long ago is said in words', () => {
   const now = new Date('2026-11-19T12:00:00Z')
-  expect(timeAgo(new Date('2026-11-19T11:59:40Z'), now, 'es')).toBe('ahora')
-  expect(timeAgo(new Date('2026-11-19T11:55:00Z'), now, 'es')).toBe('hace 5 minutos')
-  expect(timeAgo(new Date('2026-11-18T11:00:00Z'), now, 'en')).toBe('yesterday')
+  const words = new Intl.RelativeTimeFormat(LANGUAGE, { numeric: 'auto' })
+  expect(timeAgo(new Date('2026-11-19T11:59:40Z'), now, LANGUAGE)).toBe(words.format(0, 'second'))
+  expect(timeAgo(new Date('2026-11-19T11:55:00Z'), now, LANGUAGE)).toBe(words.format(-5, 'minute'))
+  expect(timeAgo(new Date('2026-11-18T11:00:00Z'), now, LANGUAGE)).toBe(words.format(-1, 'day'))
 })
 
 test('every assistant has its hint', () => {
   for (const assistant of ASSISTANTS) {
-    expect(t(`mcp.setup.hints.${assistant}`, { variable: 'X' })).not.toBe(`mcp.setup.hints.${assistant}`)
+    expect(t(`mcp.setup.hints.${assistant}`, { variable: 'X' })).not.toBeEmpty()
   }
 })

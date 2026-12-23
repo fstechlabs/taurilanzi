@@ -1,6 +1,7 @@
 import { $, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { addAction, button, chooseOption, clickOn, done, editAction, engine, homePage, KEY_COUNT, newKey, node, saved, settingsDialog, shot, state, text, textStarting } from '../helpers'
+import { addAction, button, chooseOption, clickOn, done, editAction, engine, homePage, KEY_COUNT, newKey, node, saved, settingsDialog, shot, state, text, tryFailure } from '../helpers'
+import { t } from '../../texts'
 
 async function freeKeys(count: number) {
   const page = homePage(await state())
@@ -19,7 +20,7 @@ async function stored(index: number) {
 async function shortcutOfState(state: number, key: string) {
   await $(`[data-state-actions="${state}"] [data-action-summary]`).click()
   await settingsDialog()
-  await chooseOption('Tecla del atajo', key)
+  await chooseOption(t('actions.hotkey.key'), key)
   await done()
 }
 
@@ -43,7 +44,7 @@ describe('states, gestures and page variables', () => {
   it('sets up two shortcuts that alternate, each in its own state', async () => {
     const index = keys[0]!
     await create(index, 'switch_hotkey')
-    await expect($('[aria-label="Estado 2"]')).toBeDisplayed()
+    await expect($(`[aria-label="${t('editor.inspector.state', { number: 2 })}"]`)).toBeDisplayed()
     await shortcutOfState(2, 'A')
     await shortcutOfState(1, 'B')
     await saved()
@@ -67,7 +68,7 @@ describe('states, gestures and page variables', () => {
     expect(await inSecond()).toBe(false)
     await engine('press_key', { page: home, index, gesture: 'press' })
     expect(await inSecond()).toBe(true)
-    const image = await node(homePage(await state()).name).$(`button[aria-label="Tecla ${index + 1}"] img`)
+    const image = await node(homePage(await state()).name).$(`button[aria-label="${t('dock.key.label', { n: index + 1 })}"] img`)
     await expect(image).toHaveAttribute('src', expect.stringContaining('state=2'))
     await engine('press_key', { page: home, index, gesture: 'press' })
     expect(await inSecond()).toBe(false)
@@ -78,22 +79,22 @@ describe('states, gestures and page variables', () => {
     await create(index, 'basic')
     await addAction('stop_sounds')
     await editAction(1)
-    await chooseOption('Cuando', 'Al mantener pulsada')
+    await chooseOption(t('actions.list.when'), t('actions.list.gestures.longPress.label'))
     await done()
     await expect($('[data-when="long_press"]')).toBeDisplayed()
     await $('[data-change-type]').click()
     await expect($('[data-entry="toggle_sequences"]')).toHaveAttribute('aria-disabled', 'true')
     await browser.keys(Key.Escape)
-    await $('[aria-label="Buscar acción"]').waitForExist({ reverse: true })
+    await $(`[aria-label="${t('actions.picker.search')}"]`).waitForExist({ reverse: true })
     await saved()
     await addAction('stop_sounds')
     await editAction(1)
-    await chooseOption('Cuando', 'Con doble pulsación')
+    await chooseOption(t('actions.list.when'), t('actions.list.gestures.doublePress.label'))
     await done()
     await addAction('stop_sounds')
     await saved()
     await editAction(1)
-    await clickOn($('[aria-label="Cuando"]'))
+    await clickOn($(`[aria-label="${t('actions.list.when')}"]`))
     await browser.pause(300)
     await shot('states-2b-when-options')
     await browser.keys(Key.Escape)
@@ -104,9 +105,9 @@ describe('states, gestures and page variables', () => {
     expect(key.double_press).toEqual([{ type: 'stop_sounds' }])
     expect(key.actions).toEqual([{ type: 'stop_sounds' }])
 
-    await button('Probar tecla').click()
-    await $('//*[@role="menuitem"][normalize-space()="Pulsación larga"]').click()
-    await expect(textStarting('No se pudo probar la tecla')).not.toBeExisting()
+    await button(t('editor.inspector.tryKey')).click()
+    await $(`//*[@role="menuitem"][normalize-space()="${t('editor.gestures.longPress')}"]`).click()
+    await expect(tryFailure()).not.toBeExisting()
   })
 
   it('shows the page in the text of a key', async () => {
@@ -120,7 +121,7 @@ describe('states, gestures and page variables', () => {
     await shot('states-3-indicator')
 
     await browser.pause(1100)
-    await button('Deshacer').click()
+    await button(t('editor.canvas.undo')).click()
     await browser.waitUntil(async () => (await stored(index))?.appearance.layers.find(l => l.type === 'text')?.content !== '{page_number}/{page_count}')
     await browser.keys(Key.Escape)
   })
