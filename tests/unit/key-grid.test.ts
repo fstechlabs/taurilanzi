@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { D200_LAYOUT, neighbourKey } from '../../src-nuxt/app/lib/key-grid'
+import type { DeviceModel } from '../../src-nuxt/app/ipc/bindings'
+import { D200_LAYOUT, layoutOf, neighbourKey } from '../../src-nuxt/app/lib/key-grid'
 
 test('moves to the key next to it in each direction', () => {
   expect(neighbourKey(D200_LAYOUT, 6, 'up')?.index).toBe(1)
@@ -39,4 +40,16 @@ test('follows the layout it is given', () => {
   const layout = [[0, 1, 2], [3, 4, 5]]
   expect(neighbourKey(layout, 2, 'down')?.index).toBe(5)
   expect(neighbourKey(layout, 2, 'right')).toBeNull()
+})
+
+test('page buttons and dials are reached with the arrows like keys', () => {
+  const at = (index: number, row: number, column: number, type: string) => ({ index, kind: { type }, cell: { row, column, row_span: 1, column_span: 1 } })
+  const model = {
+    rows: 2,
+    columns: 2,
+    controls: [at(0, 0, 0, 'key'), at(1, 0, 1, 'key'), at(15, 1, 0, 'page_button'), at(17, 1, 1, 'dial')],
+  } as unknown as DeviceModel
+  const layout = layoutOf(model)
+  expect(neighbourKey(layout, 0, 'down')?.index).toBe(15)
+  expect(neighbourKey(layout, 15, 'right')?.index).toBe(17)
 })

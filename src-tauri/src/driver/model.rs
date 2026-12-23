@@ -68,7 +68,8 @@ pub enum ControlKind {
     Key { image: Size },
     /// A knob without a screen that turns both ways, a step at a time, and is pressed.
     Dial,
-    /// A button without a screen that moves the dock to the page before (`-1`) or after (`1`).
+    /// A button without a screen that moves the dock to the page before (`-1`) or after (`1`),
+    /// unless the page has a key with `actions` on it.
     PageButton { step: i8 },
 }
 
@@ -160,10 +161,14 @@ impl DeviceModel {
             .is_some_and(|c| c.kind == ControlKind::Dial)
     }
 
-    /// Controls the configuration puts keys on: keys and dials, not page buttons.
-    pub fn configurable(&self, index: u8) -> bool {
-        self.control(index)
-            .is_some_and(|c| !matches!(c.kind, ControlKind::PageButton { .. }))
+    /// Whether both are keys, dials or page buttons, so what one holds can go on the other.
+    pub fn same_kind(&self, a: u8, b: u8) -> bool {
+        match (self.control(a), self.control(b)) {
+            (Some(a), Some(b)) => {
+                std::mem::discriminant(&a.kind) == std::mem::discriminant(&b.kind)
+            }
+            _ => false,
+        }
     }
 
     /// The step of the page button on `index`, if it is one.

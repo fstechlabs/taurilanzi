@@ -3,7 +3,6 @@ import { Copy, Replace, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
 import type { DeepReadonly } from 'vue'
 import { draftFromKey } from '~/composables/useKeyEditor'
 import { keyRadius } from '~/lib/dock'
-import { reasonOf } from '~/lib/errors'
 import { hasTypeSettings, typeName } from '~/lib/key-kinds'
 import type { Key } from '~/types/engine'
 
@@ -27,8 +26,8 @@ const { t } = useI18n()
 const keyDrag = useKeyDrag()
 const contextMenu = useContextMenu()
 const pages = usePages()
-const { focus, select, setUpKey, changeKeyType } = useWorkspace()
-const { show } = useToasts()
+const { select, setUpKey, changeKeyType } = useWorkspace()
+const duplicate = useDuplicateKey()
 const configured = computed(() => Boolean(props.stored))
 const slot = computed(() => ({ page: props.page, index: props.index }))
 const over = computed(() => keyDrag.isOver(slot.value))
@@ -46,23 +45,9 @@ function menu(event: MouseEvent) {
       ? [{ label: t('editor.type.configureLabel', { name: typeName(draft) }), icon: Settings2, run: () => setUpKey(props.page, props.index) }]
       : []),
     { label: t('editor.type.change'), icon: Replace, run: () => changeKeyType(props.page, props.index) },
-    { label: t('dock.key.duplicate'), icon: Copy, run: duplicate },
+    { label: t('dock.key.duplicate'), icon: Copy, run: () => duplicate(slot.value, 'key') },
     { label: t('dock.key.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
   ])
-}
-
-/** The copy is selected; one that lands on a new page brings that page into view. */
-async function duplicate() {
-  try {
-    const to = await pages.duplicateKey(slot.value)
-    select(to.page, to.index)
-    if (to.page !== props.page) {
-      focus(to.page)
-    }
-  }
-  catch (err) {
-    show(t('dock.key.errors.duplicate'), reasonOf(err))
-  }
 }
 
 function click() {
@@ -91,7 +76,7 @@ function click() {
         lifted && !copying ? 'opacity-30' : '',
         copying ? 'cursor-copy' : configured ? 'cursor-grab' : '',
       ]"
-      @pointerdown="keyDrag.press($event, slot, configured ? props.imageUrl : null, props.aspect)"
+      @pointerdown="keyDrag.press($event, slot, configured && props.imageUrl ? { type: 'key', image: props.imageUrl, aspect: props.aspect } : null)"
       @pointermove="keyDrag.move"
       @pointerup="keyDrag.release"
       @pointercancel="keyDrag.release"

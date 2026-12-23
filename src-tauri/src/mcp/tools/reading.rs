@@ -51,7 +51,9 @@ pub(super) fn layout_of(model: &DeviceModel) -> String {
                         c.index
                     ),
                     ControlKind::PageButton { step } => format!(
-                        "button at {columns} that moves the dock to the {} page; it takes no key",
+                        "page button {} at {columns}: no screen; pressing it moves the dock to the \
+                         {} page unless its key has `actions`",
+                        c.index,
                         if step < 0 { "previous" } else { "next" }
                     ),
                 }

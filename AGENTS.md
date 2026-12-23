@@ -341,6 +341,11 @@ Commits, versions and releases:
   would fail) is told before, not after.
 - Right click never shows the browser menu (blocked in the layout); custom context menus open
   with `useContextMenu().open(event, items)`.
+- Dials and page buttons work in the editor like keys: whatever a key can do on the canvas (drag
+  to move or swap, Shift and drag to copy, also between pages, and its context menu: set up,
+  duplicate, delete), they can too. A new gesture or menu entry for keys is added to them in the
+  same change, unless it makes no sense without a screen. Each only goes onto another of its kind.
+  A page button without actions of its own changes the page.
 - In development Nuxt does not register new shadcn components and Tailwind does not see new files
   until `bun run tauri dev` restarts.
 - To review the UI without asking for screenshots: an e2e test with `shot()` (a capture of the

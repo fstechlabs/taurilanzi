@@ -1,4 +1,4 @@
-import type { Control, DeviceModel } from '~/types/engine'
+import type { Control, DeviceModel, Key } from '~/types/engine'
 
 /** A key at least this much wider than tall is a wide key. */
 const WIDE = 1.6
@@ -52,6 +52,29 @@ export function controlOf(model: DeviceModel | null, index: number) {
 /** A knob without a screen that turns and is pressed. */
 export function isDial(model: DeviceModel | null, index: number) {
   return controlOf(model, index)?.kind.type === 'dial'
+}
+
+/** Dials and page buttons have none: what is on them shows nothing. */
+export function hasScreen(model: DeviceModel | null, index: number) {
+  return (controlOf(model, index)?.kind.type ?? 'key') === 'key'
+}
+
+/** An empty key for a control without a screen. */
+export function screenlessKey(): Key {
+  return {
+    kind: null,
+    appearance: { background: { type: 'solid', color: { r: 0, g: 0, b: 0 } }, layers: [] },
+    actions: [],
+    double_press: [],
+    long_press: [],
+    second_state: null,
+  }
+}
+
+/** Where a page button takes the dock, `-1` or `1`; null on any other control. */
+export function pageStep(model: DeviceModel | null, index: number) {
+  const kind = controlOf(model, index)?.kind
+  return kind?.type === 'page_button' ? kind.step : null
 }
 
 /** Which dial it is, from 1 on the left. */

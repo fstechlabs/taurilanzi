@@ -449,6 +449,7 @@
         }
       },
       "unavailable": {
+        "onePlugin": "There can only be one plugin action",
         "navigatesOnce": "This key already moves the dock: it can only do it once",
         "linesOnlyPress": "Only the normal press leads to a page on the canvas",
         "noOtherPage": "Create another page on the canvas to go to it",
@@ -1080,14 +1081,32 @@
     },
     "dial": {
       "label": "Dial {n}",
-      "remove": "Empty the dial"
+      "configure": "Set up the dial",
+      "duplicate": "Duplicate dial",
+      "remove": "Empty the dial",
+      "replaceTitle": "Replace the dial?",
+      "replaceBody": "The dial you dropped it on will lose what it does now and take the copy.",
+      "errors": {
+        "copy": "Could not copy the dial",
+        "move": "Could not move the dial",
+        "duplicate": "Could not duplicate the dial"
+      }
     },
     "pageButton": {
+      "left": "Left button",
+      "right": "Right button",
       "previous": "Previous page",
       "next": "Next page",
-      "hint": "Click to stand in for the dock's button",
-      "failed": "Could not change the page",
-      "onePage": "This profile has one page only: add another for the button to change pages"
+      "configure": "Set up the button",
+      "duplicate": "Duplicate button",
+      "remove": "Empty the button",
+      "replaceTitle": "Replace the button?",
+      "replaceBody": "The button you dropped it on will lose what it does now and take the copy.",
+      "errors": {
+        "copy": "Could not copy the button",
+        "move": "Could not move the button",
+        "duplicate": "Could not duplicate the button"
+      }
     }
   },
   "editor": {
@@ -1303,6 +1322,19 @@
       "change": "Change the type of key",
       "widgetDescription": "Updates by itself on the dock. Changes are saved automatically.",
       "carouselDescription": "Each press of the key moves on to the next content. Changes are saved automatically."
+    },
+    "pageButton": {
+      "hint": "This button changes the page. Add actions for its press and it runs them instead on this page.",
+      "actions": "Button actions",
+      "goesBack": "No actions of its own: pressing it takes the dock to the previous page.",
+      "goesOn": "No actions of its own: pressing it takes the dock to the next page.",
+      "onePage": "This profile has one page only: add another for the button to change pages",
+      "noActions": "The button has no actions for this gesture",
+      "clear": "Empty the button",
+      "errors": {
+        "save": "Could not save the button",
+        "try": "Could not stand in for the button"
+      }
     },
     "dial": {
       "title": "Dial {number}",

@@ -1,6 +1,16 @@
 <script setup lang="ts">
+import type { Dragged } from '~/composables/useKeyDrag'
+
 const { t } = useI18n()
 const { replacing, confirmReplace, cancelReplace } = useKeyDrag()
+
+/** Kept while the dialog closes, so its texts do not change on the way out. */
+const type = ref<Dragged['type']>('key')
+watch(replacing, (value) => {
+  if (value) {
+    type.value = value.type
+  }
+})
 
 const open = computed({
   get: () => Boolean(replacing.value),
@@ -16,8 +26,8 @@ const open = computed({
   <Dialog v-model:open="open">
     <DialogContent class="sm:max-w-sm" data-replace-key>
       <DialogHeader>
-        <DialogTitle>{{ t('dock.key.replaceTitle') }}</DialogTitle>
-        <DialogDescription>{{ t('dock.key.replaceBody') }}</DialogDescription>
+        <DialogTitle>{{ t(`dock.${type}.replaceTitle`) }}</DialogTitle>
+        <DialogDescription>{{ t(`dock.${type}.replaceBody`) }}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button variant="outline" @click="cancelReplace">

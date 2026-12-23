@@ -520,8 +520,9 @@ export function typeEntries(): CatalogEntry[] {
 }
 
 /** What can be one more action of a key: whatever does not draw it. */
-export function actionEntries(): CatalogEntry[] {
-  return allEntries().filter(entry => !entry.face && !entry.plugin && !entry.setup && !entry.hidden)
+/** `plugins` adds those of plugins, for controls without a type to hold them. */
+export function actionEntries(plugins = false): CatalogEntry[] {
+  return allEntries().filter(entry => !entry.face && (plugins || !entry.plugin) && !entry.setup && !entry.hidden)
 }
 
 export function entryFor(action: Action): CatalogEntry | undefined {

@@ -19,8 +19,8 @@ multi-device base is in place: this describes it as built, then what a new model
 - Dials without a screen (`ControlKind::Dial`) and page buttons (`ControlKind::PageButton`), from
   the D200X: a dial's key keeps its turns in `Key.turns` and runs `actions` when pressed
   (`engine/dials.rs`); plugins hear `dialdown`/`dialup`/`dialrotate` (Ulanzi) and
-  `dialDown`/`dialUp`/`dialRotate` (Stream Deck, `controller: "Encoder"`). Page buttons take no
-  key and move the dock a page.
+  `dialDown`/`dialUp`/`dialRotate` (Stream Deck, `controller: "Encoder"`). A page
+  button moves the dock a page unless its key has `actions` (`Engine::perform`).
 - Models that share a USB identity (`catalog::alike`): the first listed is attached, the user is
   asked which it is when a unit connects for the first time (`ModelNotice::Ask`), and a dock that
   uses a control only another of them has becomes that model (`ModelNotice::Learned`).

@@ -6,11 +6,21 @@ import { t } from '~/lib/i18n'
 /** Pixels the pointer must travel before a press on a key becomes a drag. */
 const THRESHOLD = 5
 
+/** What is dragged. Each only goes onto another of its kind. */
+export type Dragged =
+  | { type: 'key', image: string, /** Width over height. */ aspect: number }
+  | { type: 'dial' }
+  | { type: 'pageButton', step: number }
+
+const SLOTS: Record<Dragged['type'], string> = {
+  key: '[data-key-slot]',
+  dial: '[data-dial-slot]',
+  pageButton: '[data-page-button-slot]',
+}
+
 interface Drag {
   from: KeyRef
-  image: string | null
-  /** Width over height of the key dragged. */
-  aspect: number
+  what: Dragged
   x: number
   y: number
   over: KeyRef | null
@@ -19,9 +29,9 @@ interface Drag {
 }
 
 const drag = shallowRef<Drag | null>(null)
-/** A copy dropped on a configured key, waiting for the user to accept replacing it. */
-const replacing = shallowRef<{ from: KeyRef, to: KeyRef } | null>(null)
-let pending: { from: KeyRef, image: string | null, aspect: number, x: number, y: number } | null = null
+/** A copy dropped on a configured control, waiting for the user to accept replacing it. */
+const replacing = shallowRef<{ type: Dragged['type'], from: KeyRef, to: KeyRef } | null>(null)
+let pending: { from: KeyRef, what: Dragged, x: number, y: number } | null = null
 /** A drag ends with a click on the key it started from; that click must not select it. */
 let swallowClick = false
 
@@ -47,26 +57,28 @@ function listenToModifier(on: boolean) {
   }
 }
 
-function slotAt(x: number, y: number): KeyRef | null {
-  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-key-slot]')
+function slotAt(x: number, y: number, type: Dragged['type']): KeyRef | null {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(SLOTS[type])
   if (!el?.dataset.page || el.dataset.index === undefined) {
     return null
   }
   return { page: el.dataset.page, index: Number(el.dataset.index) }
 }
 
-/** Moving keys by dragging them onto another place of any page on the canvas, or copying them
- * there with Shift held. */
+/** Moving keys, dials and page buttons by dragging them onto another place of any page on the
+ * canvas, or copying them there with Shift held. */
 export function useKeyDrag() {
   const { snapshot } = useEngine()
   const { show } = useToasts()
   const { select } = useWorkspace()
 
-  function press(event: PointerEvent, from: KeyRef, image: string | null, aspect: number) {
-    if (event.button !== 0 || !image) {
+  function press(event: PointerEvent, from: KeyRef, what: Dragged | null) {
+    // The click after a drag may never come, and must not take the next one with it.
+    swallowClick = false
+    if (event.button !== 0 || !what) {
       return
     }
-    pending = { from, image, aspect, x: event.clientX, y: event.clientY }
+    pending = { from, what, x: event.clientX, y: event.clientY }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
 
@@ -77,18 +89,17 @@ export function useKeyDrag() {
     if (pending && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) < THRESHOLD) {
       return
     }
-    const from = drag.value ?? pending!
+    const { from, what } = drag.value ?? pending!
     if (!drag.value) {
       listenToModifier(true)
     }
     pending = null
     drag.value = {
-      from: from.from,
-      image: from.image,
-      aspect: from.aspect,
+      from,
+      what,
       x: event.clientX,
       y: event.clientY,
-      over: slotAt(event.clientX, event.clientY),
+      over: slotAt(event.clientX, event.clientY, what.type),
       copy: copying(event),
     }
   }
@@ -109,14 +120,14 @@ export function useKeyDrag() {
     // A cancelled pointer says nothing of the keys; the last thing seen of them stands.
     const copy = event?.type === 'pointerup' ? copying(event) : done.copy
     if (copy && snapshot.value?.pages.find(p => p.id === to.page)?.keys[to.index]) {
-      replacing.value = { from: done.from, to }
+      replacing.value = { type: done.what.type, from: done.from, to }
       return
     }
-    await drop(copy, done.from, to)
+    await drop(done.what.type, copy, done.from, to)
   }
 
   /** The copy is what the user goes on with, so it is the key selected. */
-  async function drop(copy: boolean, from: KeyRef, to: KeyRef) {
+  async function drop(type: Dragged['type'], copy: boolean, from: KeyRef, to: KeyRef) {
     try {
       await call(copy ? commands.copyKey(from, to) : commands.moveKey(from, to))
       if (copy) {
@@ -124,7 +135,7 @@ export function useKeyDrag() {
       }
     }
     catch (err) {
-      show(t(copy ? 'dock.key.errors.copy' : 'dock.key.errors.move'), reasonOf(err))
+      show(t(`dock.${type}.errors.${copy ? 'copy' : 'move'}`), reasonOf(err))
     }
   }
 
@@ -132,7 +143,7 @@ export function useKeyDrag() {
     const pending = replacing.value
     replacing.value = null
     if (pending) {
-      await drop(true, pending.from, pending.to)
+      await drop(pending.type, true, pending.from, pending.to)
     }
   }
 
