@@ -11,10 +11,10 @@ import { followedAction, hassError } from '~/lib/actions/hass'
 import { obsError } from '~/lib/actions/obs'
 import { NO_SERVER } from '~/lib/integrations'
 import type { NewKeyStyle } from '~/lib/new-key'
-import { isDefaultKeyText } from '~/lib/new-key'
 // Relative, not `~`: the unit tests import this file without Nuxt's alias.
 import { failure } from '../lib/errors'
 import { t } from '../lib/i18n'
+import { isDefaultKeyText } from '../lib/new-key'
 
 export interface ImageDraft {
   /** What the key shows: the original image, or an edited copy of it. */
