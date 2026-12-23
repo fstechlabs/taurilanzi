@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isDial } from '~/lib/dock'
+import { hasScreen } from '~/lib/dock'
 
 const route = useRoute()
 const { snapshot, model } = useEngine()
@@ -19,7 +19,7 @@ watch(() => snapshot.value?.home_page, (home) => {
   <main class="relative min-w-0 flex-1">
     <PageCanvas />
   </main>
-  <DialInspector v-if="selection && isDial(model, selection.index)" :target="selection" />
+  <ScreenlessInspector v-if="selection && !hasScreen(model, selection.index)" :target="selection" />
   <KeyInspector v-else :target="selection" />
   <KeyDragGhost />
   <ReplaceKeyDialog />

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { DeviceModel } from '../../src-nuxt/app/ipc/bindings'
-import { isWide, keyAspect, keySize, placement } from '../../src-nuxt/app/lib/dock'
+import { dialNumber, hasScreen, isDial, isWide, keyAspect, keySize, pageStep, placement } from '../../src-nuxt/app/lib/dock'
 
 const square = {
   index: 0,
@@ -29,4 +29,23 @@ test('a key sits where its dock has it, in proportion to the panel', () => {
   expect(Number.parseFloat(at.left)).toBeCloseTo(768 / 1220 * 100)
   expect(Number.parseFloat(at.top)).toBeCloseTo(512 / 708 * 100)
   expect(Number.parseFloat(at.width)).toBeCloseTo(452 / 1220 * 100)
+})
+
+test('tells keys, page buttons and dials apart', () => {
+  const at = (index: number, kind: object) => ({ ...square, index, kind })
+  const d200x = {
+    ...d200,
+    controls: [
+      at(0, { type: 'key', image: { width: 196, height: 196 } }),
+      at(15, { type: 'page_button', step: -1 }),
+      at(16, { type: 'page_button', step: 1 }),
+      at(17, { type: 'dial' }),
+      at(18, { type: 'dial' }),
+    ],
+  } as unknown as DeviceModel
+  expect([0, 15, 17].map(i => hasScreen(d200x, i))).toEqual([true, false, false])
+  expect([0, 15, 16, 17].map(i => pageStep(d200x, i))).toEqual([null, -1, 1, null])
+  expect([0, 15, 17].map(i => isDial(d200x, i))).toEqual([false, false, true])
+  expect(dialNumber(d200x, 18)).toBe(2)
+  expect(hasScreen(null, 3)).toBe(true)
 })

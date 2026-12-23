@@ -24,7 +24,7 @@ pub enum CommandError {
     UnknownDevice(Uuid),
     #[error("a key only moves to another place of the same dock")]
     OtherDevice,
-    #[error("a key only moves to a key, and a dial to a dial")]
+    #[error("a key only moves to a key, a dial to a dial and a page button to a page button")]
     OtherControl,
     #[error("a dock that is connected cannot be forgotten")]
     DeviceConnected,

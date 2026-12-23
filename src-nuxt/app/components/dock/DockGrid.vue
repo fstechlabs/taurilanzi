@@ -19,11 +19,6 @@ function configured(index: number) {
   return Boolean(page.value?.keys[index])
 }
 
-function turns(index: number) {
-  const dial = page.value?.keys[index]?.turns
-  return Boolean(dial && (dial.left?.length || dial.right?.length))
-}
-
 function unsupported(index: number) {
   return Boolean(snapshot.value?.unsupported.some(s => s.page === props.page && s.index === index))
 }
@@ -44,7 +39,6 @@ function unsupported(index: number) {
           :number="dialNumber(model, control.index)"
           :style="placement(model, control)"
           :configured="configured(control.index)"
-          :turns="turns(control.index)"
           :unsupported="unsupported(control.index)"
           :selected="props.selected === control.index"
           :compact="props.compact"
@@ -58,8 +52,16 @@ function unsupported(index: number) {
           :index="control.index"
           :step="control.kind.step"
           :style="placement(model, control)"
+          :configured="configured(control.index)"
+          :custom="Boolean(page?.keys[control.index]?.actions.length)"
+          :unsupported="unsupported(control.index)"
+          :pressed="onDock && pressed.has(control.index)"
+          :selected="props.selected === control.index"
           :compact="props.compact"
-        />
+          @select="emit('select', $event)"
+        >
+          <slot name="key" :index="control.index" />
+        </DockPageButton>
         <DockKey
           v-else
           :page="props.page"

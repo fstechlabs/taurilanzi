@@ -411,7 +411,10 @@ export type ControlKind =
 { type: "key"; image: Size } | 
 /**  A knob without a screen that turns both ways, a step at a time, and is pressed. */
 { type: "dial" } | 
-/**  A button without a screen that moves the dock to the page before (`-1`) or after (`1`). */
+/**
+ *  A button without a screen that moves the dock to the page before (`-1`) or after (`1`),
+ *  unless the page has a key with `actions` on it.
+ */
 { type: "page_button"; step: number };
 
 /**

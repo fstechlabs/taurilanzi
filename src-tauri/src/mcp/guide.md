@@ -53,11 +53,16 @@ with the index of each and the size it is drawn at. The Ulanzi D200, which the e
 - `transfer_profile` in `apply_changes` takes a profile, or a copy of it, to another dock: keys go
   to the same place in its grid, and those it has no place for are left out.
 - Some docks have dials, such as the Ulanzi D200X: the D200's keys plus, in a row below, two page
-  buttons (15 and 16, which take no key) and three dials (17, 18 and 19, left to right). A dial has
+  buttons (15 and 16) and three dials (17, 18 and 19, left to right). A dial has
   no screen: its key has a plain black `appearance` with no layers, no kind or `basic`, no gestures
   and no second state. `turns.left` and `turns.right` run once per step of a turn, and `actions`
   when the dial is pressed. `use_dial` tries one. A plugin action on a dial must be one the plugin
   made for dials, and hears every turn and press itself.
+- A page button (15 to the previous page, 16 to the next) moves the dock a page when pressed. A key
+  on it replaces that on its page: `actions` run instead, and with `actions` empty a press still
+  changes the page, so `double_press` and `long_press` can be added alone. It has no screen: the
+  same plain `appearance` as a dial, no kind or `basic`, no `turns` and no second state. Clearing
+  the key gives the button back its page change. `press_key` tries one.
 - A D200 and a D200X look the same to the computer: `set_dock_model` says which a dock is.
 
 ## Anatomy of a key

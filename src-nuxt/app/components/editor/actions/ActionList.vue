@@ -18,6 +18,8 @@ const props = defineProps<{
   noLines?: boolean
   /** What the key is, run before the list: it counts when only one action may move the dock. */
   main?: Action | null
+  /** Takes an action of a plugin: the press of a control without a screen, which has no type. */
+  plugins?: boolean
   /** What to say when the list is empty. */
   empty?: string
 }>()
@@ -39,6 +41,9 @@ function actionName(action: Action) {
 }
 
 function unavailable(entry: CatalogEntry) {
+  if (entry.plugin && actions.value.some(action => action.type === 'plugin')) {
+    return t('actions.list.unavailable.onePlugin')
+  }
   if (entry.navigates && navigates.value) {
     return t('actions.list.unavailable.navigatesOnce')
   }
@@ -209,7 +214,7 @@ const sortable = useSortable((gesture, from, to) => moveItem(listOf(gesture as G
     <Button variant="outline" size="sm" @click="picking = true">
       <Plus /> {{ t(random ? 'actions.list.addRandom' : 'actions.list.add') }}
     </Button>
-    <ActionPicker v-model:open="picking" :mode="random ? 'random' : 'action'" :unavailable="unavailable" @pick="add" />
+    <ActionPicker v-model:open="picking" :mode="random ? 'random' : 'action'" :plugins="props.plugins" :unavailable="unavailable" @pick="add" />
     <ActionDialog v-if="edited" v-model:open="dialogOpen" v-model:action="edited" :page="props.page" :other-pages="otherPages">
       <div v-if="gestures && editing" class="flex items-center gap-2 text-xs text-muted-foreground">
         {{ t('actions.list.when') }}
@@ -223,7 +228,7 @@ const sortable = useSortable((gesture, from, to) => moveItem(listOf(gesture as G
               v-for="w in WHEN"
               :key="w.gesture"
               :value="w.gesture"
-              :disabled="w.gesture !== 'press' && edited.type === 'open_page'"
+              :disabled="w.gesture !== 'press' && (edited.type === 'open_page' || edited.type === 'plugin')"
             >
               <WhenIcon :gesture="w.gesture" />
               {{ t(`${w.messages}.label`) }}

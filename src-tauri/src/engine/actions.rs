@@ -11,7 +11,7 @@ use super::gestures::Gesture;
 use super::runtime::Engine;
 use crate::actions;
 use crate::config::{Action, AssetStore, Config, Integration, Key, KeyKind, Profile, rules};
-use crate::driver::DeviceModel;
+use crate::driver::{ControlKind, DeviceModel};
 use crate::plugins::{event, key_fields, settings_object};
 
 const MAX_DELAY_MS: u32 = 60_000;
@@ -95,22 +95,17 @@ impl Engine {
         index: u8,
         gesture: Gesture,
     ) -> Result<(), CommandError> {
-        let device = self.config.device_of_page(page);
-        if let Some(step) = device
+        let page_button = self
+            .config
+            .device_of_page(page)
             .and_then(|d| self.model_of(d))
-            .and_then(|m| m.page_step(index))
-        {
-            if let Some(device) = device {
-                self.step_page(device, isize::from(step));
-            }
-            return Ok(());
-        }
+            .is_some_and(|m| m.page_step(index).is_some());
         let page_keys = &self
             .owner(page)?
             .page(page)
             .ok_or(CommandError::UnknownPage(page))?
             .keys;
-        if !page_keys.contains_key(&index) {
+        if !page_button && !page_keys.contains_key(&index) {
             return Err(CommandError::InvalidKey(index));
         }
         self.perform(page, index, gesture);
@@ -252,24 +247,28 @@ pub(super) fn check_key(
     )?)
 }
 
-/// What a control takes: a dial has no screen, gestures or second state, only it turns, and page
-/// buttons take nothing.
+/// What a control takes: only keys have a screen and a second state, only dials turn, and dials
+/// have no gestures.
 pub(super) fn check_control(model: &DeviceModel, index: u8, key: &Key) -> Result<(), CommandError> {
     let invalid = |reason| Err(CommandError::InvalidActions(reason));
-    if !model.configurable(index) {
+    let Some(control) = model.control(index) else {
         return Err(CommandError::InvalidKey(index));
+    };
+    let dial = control.kind == ControlKind::Dial;
+    if !dial && key.turns.is_some() {
+        return invalid("only a dial turns");
     }
-    if !model.is_dial(index) {
-        if key.turns.is_some() {
-            return invalid("only a dial turns");
-        }
+    if matches!(control.kind, ControlKind::Key { .. }) {
         return Ok(());
     }
-    if key.has_gestures() || key.second_state.is_some() {
-        return invalid("a dial has no gestures nor a second state");
+    if dial && key.has_gestures() {
+        return invalid("a dial has no gestures");
+    }
+    if key.second_state.is_some() {
+        return invalid("a control without a screen has no second state");
     }
     if !key.appearance.layers.is_empty() || !matches!(key.kind, None | Some(KeyKind::Basic)) {
-        return invalid("a dial has no screen: it shows nothing");
+        return invalid("a control without a screen shows nothing");
     }
     Ok(())
 }
@@ -455,6 +454,45 @@ mod tests {
             }]),
             Err(CommandError::UnknownProfile(_))
         ));
+    }
+
+    #[test]
+    fn each_control_takes_only_what_it_can_do() {
+        use crate::config::KeyState;
+        use crate::engine::test_engine::key;
+
+        const KEY: u8 = 0;
+        const BUTTON: u8 = 15;
+        const DIAL: u8 = 17;
+        let d200x = crate::driver::model("ulanzi.d200x").unwrap();
+        let takes = |index: u8, key: &Key| check_control(d200x, index, key).is_ok();
+
+        let plain = key(vec![Action::Home]);
+        assert!([KEY, BUTTON, DIAL].iter().all(|&i| takes(i, &plain)));
+        assert!(!takes(14, &plain), "no such control");
+
+        let mut gestures = key(Vec::new());
+        gestures.long_press = vec![Action::Home];
+        assert!(takes(KEY, &gestures) && takes(BUTTON, &gestures));
+        assert!(!takes(DIAL, &gestures));
+
+        let mut turns = key(Vec::new());
+        turns.turns = Some(Default::default());
+        assert!(takes(DIAL, &turns));
+        assert!(!takes(KEY, &turns) && !takes(BUTTON, &turns));
+
+        let mut states = key(Vec::new());
+        states.second_state = Some(KeyState {
+            appearance: states.appearance.clone(),
+            actions: Vec::new(),
+        });
+        assert!(takes(KEY, &states));
+        assert!(!takes(BUTTON, &states) && !takes(DIAL, &states));
+
+        let mut typed = key(vec![Action::Home]);
+        typed.kind = Some(KeyKind::Action);
+        assert!(takes(KEY, &typed));
+        assert!(!takes(BUTTON, &typed) && !takes(DIAL, &typed));
     }
 
     #[test]

@@ -110,12 +110,6 @@ impl Engine {
                     }
                     return;
                 }
-                if let Some(step) = self.model_of(device).and_then(|m| m.page_step(index)) {
-                    if pressed {
-                        self.step_page(device, isize::from(step));
-                    }
-                    return;
-                }
                 self.emit(EngineEvent::Key {
                     device,
                     index,
@@ -593,6 +587,141 @@ mod tests {
             );
             setup.plug("SN-A", false);
             assert_eq!(setup.plug("SN-B", false), synced);
+        }
+    }
+
+    mod page_buttons {
+        use uuid::Uuid;
+
+        use crate::config::{Action, FIRST_DOCK, Key};
+        use crate::driver::{DockEvent, Event};
+        use crate::engine::commands::{CommandError, KeySlot};
+        use crate::engine::gestures::Gesture;
+        use crate::engine::test_engine::{Setup, engine, key, profile};
+
+        const PREVIOUS: u8 = 15;
+        const NEXT: u8 = 16;
+
+        /// A D200X on the first of the three pages of its profile, which are returned too.
+        fn d200x() -> (Setup, [Uuid; 3]) {
+            let mut with_pages = profile("Mesa", FIRST_DOCK);
+            for name in ["Dos", "Tres"] {
+                let mut page = with_pages.pages[0].clone();
+                page.id = Uuid::new_v4();
+                page.name = name.into();
+                with_pages.pages.push(page);
+            }
+            let pages = [0, 1, 2].map(|i| with_pages.pages[i].id);
+            let mut setup = engine(Vec::new(), vec![with_pages]);
+            setup.plug("SN-X", false);
+            setup
+                .engine
+                .set_device_model(FIRST_DOCK, "ulanzi.d200x")
+                .unwrap();
+            (setup, pages)
+        }
+
+        impl Setup {
+            fn button(&mut self, index: u8, pressed: bool) {
+                let connection = self.engine.docks.get(FIRST_DOCK).unwrap().connection;
+                self.engine.on_dock(DockEvent {
+                    connection,
+                    event: Event::Key { index, pressed },
+                });
+            }
+
+            fn shown(&self) -> Uuid {
+                self.engine.current_page_id(FIRST_DOCK)
+            }
+
+            fn put(&mut self, page: Uuid, index: u8, key: Key) {
+                self.engine.set_key(page, index, Some(key)).unwrap();
+            }
+        }
+
+        fn does_nothing() -> Vec<Action> {
+            vec![Action::Delay { ms: 1 }]
+        }
+
+        #[test]
+        fn change_the_page_while_they_have_nothing_of_their_own() {
+            let (mut setup, [first, second, third]) = d200x();
+            setup.button(NEXT, true);
+            assert_eq!(setup.shown(), second, "as the button goes down");
+            setup.button(NEXT, false);
+            assert_eq!(setup.shown(), second);
+            setup.button(PREVIOUS, true);
+            assert_eq!(setup.shown(), first);
+            setup.button(PREVIOUS, true);
+            assert_eq!(setup.shown(), third, "around the end");
+        }
+
+        #[test]
+        fn run_their_actions_instead_on_the_page_that_has_them() {
+            let (mut setup, [first, second, third]) = d200x();
+            setup.put(second, NEXT, key(does_nothing()));
+            setup.button(NEXT, true);
+            setup.button(NEXT, false);
+            assert_eq!(setup.shown(), second, "the first page has none");
+            setup.button(NEXT, true);
+            setup.button(NEXT, false);
+            assert_eq!(setup.shown(), second, "the second one does");
+
+            setup
+                .engine
+                .press_key(second, NEXT, Gesture::Press)
+                .unwrap();
+            assert_eq!(setup.shown(), second, "tried from the editor too");
+            setup.engine.set_key(second, NEXT, None).unwrap();
+            setup.button(NEXT, true);
+            assert_eq!(setup.shown(), third, "emptied, it changes the page again");
+            assert_ne!(first, third);
+        }
+
+        #[test]
+        fn still_change_the_page_with_only_gestures() {
+            let (mut setup, [first, second, _]) = d200x();
+            let mut held = key(Vec::new());
+            held.long_press = does_nothing();
+            setup.put(first, NEXT, held);
+            setup.button(NEXT, true);
+            assert_eq!(setup.shown(), first, "it may be a long press");
+            setup.button(NEXT, false);
+            assert_eq!(setup.shown(), second);
+
+            setup.engine.show_page(first).unwrap();
+            setup
+                .engine
+                .press_key(first, NEXT, Gesture::LongPress)
+                .unwrap();
+            assert_eq!(setup.shown(), first, "its gesture does not");
+        }
+
+        #[test]
+        fn move_and_copy_only_onto_each_other() {
+            let (mut setup, [first, second, _]) = d200x();
+            setup.put(first, PREVIOUS, key(does_nothing()));
+            let at = |page, index| KeySlot { page, index };
+            for other in [0, 17] {
+                assert!(matches!(
+                    setup.engine.copy_key(at(first, PREVIOUS), at(first, other)),
+                    Err(CommandError::OtherControl)
+                ));
+            }
+            setup
+                .engine
+                .copy_key(at(first, PREVIOUS), at(second, NEXT))
+                .unwrap();
+            setup
+                .engine
+                .move_key(at(first, PREVIOUS), at(first, NEXT))
+                .unwrap();
+            let keys = |page| -> Vec<u8> {
+                let profile = setup.engine.config.page_owner(page).unwrap();
+                profile.page(page).unwrap().keys.keys().copied().collect()
+            };
+            assert_eq!(keys(first), [NEXT]);
+            assert_eq!(keys(second), [NEXT]);
         }
     }
 }

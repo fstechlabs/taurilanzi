@@ -449,6 +449,7 @@
         }
       },
       "unavailable": {
+        "onePlugin": "Solo puede haber una acción de plugin",
         "navigatesOnce": "Esta tecla ya mueve el dock: solo puede hacerlo una vez",
         "linesOnlyPress": "Solo la pulsación normal lleva a una página de la mesa",
         "noOtherPage": "Crea otra página en la mesa para poder ir a ella",
@@ -1080,14 +1081,32 @@
     },
     "dial": {
       "label": "Rueda {n}",
-      "remove": "Vaciar la rueda"
+      "configure": "Configurar la rueda",
+      "duplicate": "Duplicar la rueda",
+      "remove": "Vaciar la rueda",
+      "replaceTitle": "¿Sustituir la rueda?",
+      "replaceBody": "La rueda de destino perderá lo que hace ahora y se quedará con la copia.",
+      "errors": {
+        "copy": "No se pudo copiar la rueda",
+        "move": "No se pudo mover la rueda",
+        "duplicate": "No se pudo duplicar la rueda"
+      }
     },
     "pageButton": {
+      "left": "Botón izquierdo",
+      "right": "Botón derecho",
       "previous": "Página anterior",
       "next": "Página siguiente",
-      "hint": "Pulsa para simular el botón del dock",
-      "failed": "No se pudo cambiar de página",
-      "onePage": "Este perfil solo tiene una página: añade otra para que el botón cambie de página"
+      "configure": "Configurar el botón",
+      "duplicate": "Duplicar el botón",
+      "remove": "Vaciar el botón",
+      "replaceTitle": "¿Sustituir el botón?",
+      "replaceBody": "El botón de destino perderá lo que hace ahora y se quedará con la copia.",
+      "errors": {
+        "copy": "No se pudo copiar el botón",
+        "move": "No se pudo mover el botón",
+        "duplicate": "No se pudo duplicar el botón"
+      }
     }
   },
   "editor": {
@@ -1303,6 +1322,19 @@
       "change": "Cambiar el tipo de tecla",
       "widgetDescription": "Se actualiza sola en el dock. Los cambios se guardan solos.",
       "carouselDescription": "Cada pulsación de la tecla pasa al siguiente contenido. Los cambios se guardan solos."
+    },
+    "pageButton": {
+      "hint": "Este botón cambia de página. Si le añades acciones para la pulsación, las hará en su lugar en esta página.",
+      "actions": "Acciones del botón",
+      "goesBack": "Sin acciones propias: al pulsarlo, el dock va a la página anterior.",
+      "goesOn": "Sin acciones propias: al pulsarlo, el dock va a la página siguiente.",
+      "onePage": "Este perfil solo tiene una página: añade otra para que el botón cambie de página",
+      "noActions": "El botón no tiene acciones para este gesto",
+      "clear": "Vaciar el botón",
+      "errors": {
+        "save": "No se pudo guardar el botón",
+        "try": "No se pudo simular el botón"
+      }
     },
     "dial": {
       "title": "Rueda {number}",

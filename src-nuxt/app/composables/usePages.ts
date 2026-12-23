@@ -4,6 +4,7 @@ import type { Action, Key, Page, Position } from '~/types/engine'
 import type { KeyRef } from '~/composables/useWorkspace'
 import type { NewKeyStyle } from '~/lib/new-key'
 import { newKeyAppearance } from '~/lib/new-key'
+import { hasScreen, screenlessKey } from '~/lib/dock'
 import { nextPagePosition } from '~/lib/page-placement'
 import { t } from '~/lib/i18n'
 import { kindOf } from '~/composables/useKeyEditor'
@@ -27,7 +28,7 @@ export function withLink(actions: Action[], target: string, afterFirst = false):
 
 /** Page and line edits from the canvas, saved straight away. */
 export function usePages() {
-  const { snapshot, refresh } = useEngine()
+  const { snapshot, refresh, model } = useEngine()
 
   function page(id: string): DeepReadonly<Page> | undefined {
     return snapshot.value?.pages.find(p => p.id === id)
@@ -69,7 +70,14 @@ export function usePages() {
   async function link(pageId: string, index: number, target: string) {
     const existing = page(pageId)?.keys[index]
     let key: Key
-    if (existing) {
+    if (!hasScreen(model.value, index)) {
+      key = {
+        ...screenlessKey(),
+        ...(structuredClone(toRaw(existing)) as Key | undefined),
+        actions: withLink(JSON.parse(JSON.stringify(existing?.actions ?? [])) as Action[], target),
+      }
+    }
+    else if (existing) {
       const { kind, actions } = kindOf(existing)
       key = { ...(structuredClone(toRaw(existing)) as Key), kind, actions: withLink(JSON.parse(JSON.stringify(actions)) as Action[], target, kind === 'action') }
     }

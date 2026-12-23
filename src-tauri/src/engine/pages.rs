@@ -255,16 +255,10 @@ impl Engine {
         Ok(to)
     }
 
-    /// A key only goes onto a key and a dial onto a dial; page buttons take neither.
+    /// A key only goes onto a key, a dial onto a dial and a page button onto a page button.
     fn check_same_kind(&self, device: Uuid, from: u8, to: u8) -> Result<(), CommandError> {
         match self.model_of(device) {
-            Some(model)
-                if model.is_dial(from) != model.is_dial(to)
-                    || !model.configurable(from)
-                    || !model.configurable(to) =>
-            {
-                Err(CommandError::OtherControl)
-            }
+            Some(model) if !model.same_kind(from, to) => Err(CommandError::OtherControl),
             _ => Ok(()),
         }
     }
@@ -308,10 +302,9 @@ fn drop_link_to(key: &mut Key, page: Uuid) {
 }
 
 /// The free control closest to `index` of the same shape, so a copy never changes size: a wide
-/// key has no other, a dial only goes on a dial. Among equally close ones, those on its row win,
+/// key has no other, a dial only goes on a dial and a page button on the other one. Among equally close ones, those on its row win,
 /// then those after it, as one reads.
 fn nearest_free(model: &DeviceModel, page: &Page, index: u8) -> Option<u8> {
-    let shape = |i: u8| (model.image_size(i), model.is_dial(i));
     let cell = |i: u8| {
         model.control(i).map_or((0, 0), |c| {
             (i32::from(c.cell.column), i32::from(c.cell.row))
@@ -320,7 +313,7 @@ fn nearest_free(model: &DeviceModel, page: &Page, index: u8) -> Option<u8> {
     let (x, y) = cell(index);
     model
         .indexes()
-        .filter(|&i| model.configurable(i) && shape(i) == shape(index))
+        .filter(|&i| model.same_kind(i, index) && model.image_size(i) == model.image_size(index))
         .filter(|i| !page.keys.contains_key(i))
         .min_by_key(|&i| {
             let (ix, iy) = cell(i);
@@ -421,6 +414,12 @@ mod tests {
             "a dial goes on a dial"
         );
         assert_eq!(nearest_free(d200x, &page_with([17, 18, 19]), 17), None);
+        assert_eq!(
+            nearest_free(d200x, &page_with([15]), 15),
+            Some(16),
+            "a page button goes on the other one"
+        );
+        assert_eq!(nearest_free(d200x, &page_with([15, 16]), 15), None);
     }
 
     #[test]

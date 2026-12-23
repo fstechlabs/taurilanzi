@@ -955,8 +955,22 @@ impl Engine {
         }
     }
 
-    /// Does what a gesture on a key does, and moves a key of two states to its other one.
+    /// Does what a gesture on a key does, and moves a key of two states to its other one. A page
+    /// button that does nothing of its own when pressed moves the dock a page.
     pub(super) fn perform(&mut self, page: Uuid, index: u8, gesture: Gesture) {
+        if gesture == Gesture::Press
+            && let Some(device) = self.config.device_of_page(page)
+            && let Some(step) = self.model_of(device).and_then(|m| m.page_step(index))
+            && self
+                .config
+                .page_owner(page)
+                .and_then(|profile| profile.page(page))
+                .and_then(|p| p.keys.get(&index))
+                .is_none_or(|key| key.actions.is_empty())
+        {
+            self.step_page(device, isize::from(step));
+            return;
+        }
         let Some(key) = self
             .config
             .page_owner(page)

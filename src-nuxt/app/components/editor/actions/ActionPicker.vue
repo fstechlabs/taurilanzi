@@ -6,6 +6,8 @@ const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{
   /** What is being chosen: the type of a key, one more of its actions, or a pick of a random one. */
   mode: 'type' | 'action' | 'random'
+  /** Offers the actions of plugins too. */
+  plugins?: boolean
   /** Why an entry cannot be picked right now, if it cannot. */
   unavailable?: (entry: CatalogEntry) => string | null
 }>()
@@ -16,7 +18,7 @@ const pool = computed(() => {
   if (props.mode === 'type') {
     return typeEntries()
   }
-  const entries = actionEntries()
+  const entries = actionEntries(props.plugins)
   return props.mode === 'random' ? entries.filter(entry => entry.random) : entries
 })
 

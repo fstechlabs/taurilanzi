@@ -28,6 +28,7 @@ const runs = chosen
 /** Specs that need docks connected, as model ids for `TAURILANZI_VIRTUAL_DOCKS`. */
 const VIRTUAL_DOCKS: Record<string, string> = {
   'devices.e2e.ts': 'ulanzi.d200',
+  'dials-buttons.e2e.ts': 'ulanzi.d200x',
 }
 
 const failed: string[] = []

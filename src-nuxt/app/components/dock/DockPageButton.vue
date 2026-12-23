@@ -1,44 +1,95 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
-import { failure } from '~/lib/errors'
-import { commands } from '~/ipc/bindings'
+import { ChevronLeft, ChevronRight, Copy, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
 
-const props = defineProps<{ page: string, index: number, step: number, compact?: boolean }>()
+const props = defineProps<{
+  page: string
+  index: number
+  step: number
+  configured: boolean
+  /** Pressing it does something of its own instead of changing the page. */
+  custom: boolean
+  pressed: boolean
+  selected: boolean
+  unsupported?: boolean
+  compact?: boolean
+}>()
+
+const emit = defineEmits<{ select: [index: number] }>()
 
 const { t } = useI18n()
-const { show } = useToasts()
-const { snapshot } = useEngine()
-/** With one page there is nowhere to go: said before, not found out on a click. */
-const alone = computed(() => (snapshot.value?.pages.length ?? 0) < 2)
-const title = computed(() => alone.value ? t('dock.pageButton.onePage') : `${label.value} · ${t('dock.pageButton.hint')}`)
-const label = computed(() => t(props.step < 0 ? 'dock.pageButton.previous' : 'dock.pageButton.next'))
+const contextMenu = useContextMenu()
+const pages = usePages()
+const keyDrag = useKeyDrag()
+const duplicate = useDuplicateKey()
+const { select } = useWorkspace()
+const slot = computed(() => ({ page: props.page, index: props.index }))
+const over = computed(() => keyDrag.isOver(slot.value))
+const lifted = computed(() => keyDrag.isDragging(slot.value))
+const copying = computed(() => lifted.value && keyDrag.isCopying())
+const label = computed(() => t(props.step < 0 ? 'dock.pageButton.left' : 'dock.pageButton.right'))
+const title = computed(() => {
+  if (props.custom) {
+    return label.value
+  }
+  return `${label.value} · ${t(props.step < 0 ? 'dock.pageButton.previous' : 'dock.pageButton.next')}`
+})
 
-/** The button moves the dock as on the device: here it stands in for it. */
-async function press() {
-  if (alone.value) {
-    return
-  }
-  try {
-    await call(commands.pressKey(props.page, props.index, 'press'))
-  }
-  catch (err) {
-    show(label.value, failure(t('dock.pageButton.failed'), err))
+function menu(event: MouseEvent) {
+  contextMenu.open(event, [
+    { label: t('dock.pageButton.configure'), icon: Settings2, run: () => select(props.page, props.index) },
+    ...(props.configured
+      ? [
+          { label: t('dock.pageButton.duplicate'), icon: Copy, run: () => duplicate(slot.value, 'pageButton') },
+          { label: t('dock.pageButton.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
+        ]
+      : []),
+  ])
+}
+
+function click() {
+  if (!keyDrag.consumeClick()) {
+    emit('select', props.index)
   }
 }
 </script>
 
 <template>
-  <button
-    type="button"
-    class="nopan absolute grid place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#2e2e2e,#0d0d0d_70%)] text-neutral-500 ring-offset-black transition outline-none aria-[disabled=false]:hover:text-neutral-200 aria-[disabled=false]:hover:ring-2 aria-[disabled=false]:hover:ring-neutral-600 aria-disabled:cursor-default aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
-    :class="props.compact ? 'ring-offset-1' : 'ring-offset-2'"
-    :aria-label="label"
-    :title="title"
-    :aria-disabled="alone"
-    :data-page-button="props.step"
-    @click="press"
-  >
-    <ChevronLeft v-if="props.step < 0" class="size-1/2" />
-    <ChevronRight v-else class="size-1/2" />
-  </button>
+  <div class="absolute" data-page-button-slot :data-page="props.page" :data-index="props.index">
+    <button
+      type="button"
+      class="nopan absolute inset-0 grid touch-none place-items-center rounded-full ring-offset-black transition outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+      :class="[
+        props.compact ? 'ring-offset-1' : 'ring-offset-2',
+        over ? 'ring-2 ring-sky-400' : props.selected ? 'ring-2 ring-white' : 'hover:ring-2 hover:ring-neutral-600',
+        props.configured
+          ? 'bg-[radial-gradient(circle_at_35%_30%,#6b6b6b,#262626_75%)] shadow-[inset_0_1px_1px_rgb(255_255_255/0.25)] text-white'
+          : 'bg-[radial-gradient(circle_at_35%_30%,#1f1f1f,#0b0b0b_70%)] text-neutral-600 hover:text-neutral-400',
+        props.pressed ? 'scale-95 brightness-125' : '',
+        lifted && !copying ? 'opacity-30' : '',
+        copying ? 'cursor-copy' : props.configured ? 'cursor-grab' : '',
+      ]"
+      :aria-label="label"
+      :title="title"
+      :data-page-button="props.step"
+      :data-custom="props.custom"
+      @pointerdown="keyDrag.press($event, slot, props.configured ? { type: 'pageButton', step: props.step } : null)"
+      @pointermove="keyDrag.move"
+      @pointerup="keyDrag.release"
+      @pointercancel="keyDrag.release"
+      @click="click"
+      @contextmenu="menu"
+    >
+      <ChevronLeft v-if="props.step < 0" class="pointer-events-none size-1/2" />
+      <ChevronRight v-else class="pointer-events-none size-1/2" />
+      <span
+        v-if="props.configured && props.unsupported"
+        class="pointer-events-none absolute top-0 left-0 grid size-[36%] max-h-6 max-w-6 place-items-center rounded-full bg-amber-500 text-black"
+        :title="t('dock.key.unsupported')"
+        data-key-unsupported
+      >
+        <TriangleAlert class="size-[70%]" />
+      </span>
+    </button>
+    <slot />
+  </div>
 </template>
