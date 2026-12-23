@@ -1,5 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
-import { dragBy, homePage, shot, state } from '../helpers'
+import { dragBy, homePage, shot, state, keyTitle } from '../helpers'
+import { t } from '../../texts'
 
 describe('the app', () => {
   it('shows the home page on the canvas and selects a key', async () => {
@@ -9,8 +10,8 @@ describe('the app', () => {
     const home = homePage(snapshot)
     await expect($(`[data-page="${home.name}"]`)).toBeDisplayed()
 
-    await $('button[aria-label="Tecla 1"]').click()
-    await expect($(`//*[normalize-space()="Tecla 1 · ${home.name}"]`)).toBeDisplayed()
+    await $(`button[aria-label="${t('dock.key.label', { n: 1 })}"]`).click()
+    await expect($(`//*[normalize-space()="${keyTitle(1, home.name)}"]`)).toBeDisplayed()
     await expect($$('img[src^="deck://localhost/key/"]')).toBeElementsArrayOfSize({ gte: 1 })
     await shot('smoke')
 

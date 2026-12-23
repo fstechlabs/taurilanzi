@@ -1813,9 +1813,10 @@ mod tests {
         let config: Value = serde_json::from_str(&page[start..end]).unwrap();
         assert_eq!(config["streamDeck"]["plugin"], SD_PLUGIN);
         assert_eq!(config["streamDeck"]["port"], host.port);
+        let language = crate::i18n::current().tag().split('-').next().unwrap();
         assert_eq!(
             config["streamDeck"]["info"]["application"]["language"],
-            "es"
+            language
         );
         assert!(!page.contains("theme.css"), "left as Stream Dock shows it");
         assert_eq!(config["streamDeck"]["mirabox"], false);

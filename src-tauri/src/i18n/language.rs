@@ -30,10 +30,10 @@ pub enum LanguageChoice {
 #[cfg(not(test))]
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
-// Tests run in parallel: each keeps its own language, Spanish unless it sets another.
+// Tests run in parallel: each keeps its own language, English unless it sets another.
 #[cfg(test)]
 thread_local! {
-    static CURRENT: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    static CURRENT: std::cell::Cell<u8> = const { std::cell::Cell::new(1) };
 }
 
 #[cfg(not(test))]
@@ -57,6 +57,9 @@ fn store(value: u8) {
 }
 
 impl Language {
+    #[cfg(test)]
+    pub const ALL: [Self; 2] = [Self::Es, Self::En];
+
     /// `es-ES`, `en-US`: what plugins of Ulanzi Studio expect.
     pub fn tag(self) -> &'static str {
         match self {

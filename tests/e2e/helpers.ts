@@ -1,10 +1,11 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { $, $$, browser } from '@wdio/globals'
 import type { ChainablePromiseElement } from 'webdriverio'
 import { Key } from 'webdriverio'
 import type { Page, Snapshot } from '../../src-nuxt/app/ipc/bindings'
+import { LANGUAGE, t } from '../texts'
 
 const SCREENS = join(import.meta.dirname, 'screens')
 export const KEY_COUNT = 13
@@ -88,6 +89,32 @@ export function text(value: string, within?: Element) {
 /** The innermost element whose text starts with `value`, as errors do before their reason. */
 export function textStarting(value: string) {
   return $(`//*[starts-with(normalize-space(), "${value}") and not(*[starts-with(normalize-space(), "${value}")])]`)
+}
+
+/** The title of the inspector of a key, counting from 1. */
+export function keyTitle(number: number, page: string) {
+  return `${t('editor.inspector.key', { number })} · ${page}`
+}
+
+/** What the inspector says when the key cannot be saved, by the key of the problem's text. */
+export function unsaved(problem: string) {
+  const text = t(problem)
+  return t('editor.inspector.unsaved', { problem: text.charAt(0).toLowerCase() + text.slice(1) })
+}
+
+/** The error of a key that could not be tried, before its reason. */
+export function tryFailure() {
+  return textStarting(t('editor.errors.try').replace(/\.$/, ''))
+}
+
+interface PluginTexts { Name: string, Actions: { Name: string }[], [action: string]: any }
+
+/** The texts of a plugin of the fixtures as the app shows them: its translation, if it has one
+ * for the language of the tests, or its manifest. */
+export function fixtureTexts(folder: string): PluginTexts {
+  const dir = join(import.meta.dirname, 'fixtures', folder)
+  const translation = join(dir, `${LANGUAGE}.json`)
+  return JSON.parse(readFileSync(existsSync(translation) ? translation : join(dir, 'manifest.json'), 'utf8'))
 }
 
 export function menuItem(name: string) {
@@ -266,7 +293,7 @@ export function dialog(name?: string) {
   return name ? $(`//*[@role="dialog"][.//h2[normalize-space()="${name}"]]`) : $('[role="dialog"]')
 }
 
-const CATALOG_SEARCH = '[aria-label="Buscar acción"]'
+const CATALOG_SEARCH = `[aria-label="${t('actions.picker.search')}"]`
 
 /** Picks an entry of the catalog open now by its id, and waits for the catalog to close. */
 async function pickEntry(entry: string) {
@@ -286,14 +313,14 @@ export async function chooseType(entry: string) {
 
 /** Selects an empty key of a page and makes it of a type, by default the basic one. */
 export async function newKey(pageName: string, index: number, type = 'basic') {
-  await node(pageName).$(`button[aria-label="Tecla ${index + 1}"]`).click()
+  await node(pageName).$(`button[aria-label="${t('dock.key.label', { n: index + 1 })}"]`).click()
   await $('[data-choose-type]').waitForDisplayed()
   await chooseType(type)
 }
 
 /** Opens the action catalog of the inspector and picks an action by its catalog id. One with
  * something to set up opens its dialog next. */
-export async function addAction(entry: string, add = 'Añadir acción') {
+export async function addAction(entry: string, add = t('actions.list.add')) {
   await button(add).click()
   await pickEntry(entry)
 }
@@ -313,7 +340,7 @@ export async function settingsDialog() {
  * select of the dialog closes may be lost, so it clicks again until the dialog is gone. */
 export async function done() {
   const open = await settingsDialog()
-  const close = open.$('.//button[normalize-space()="Hecho"]')
+  const close = open.$(`.//button[normalize-space()="${t('actions.details.done')}"]`)
   await browser.waitUntil(async () => {
     if (!(await open.isExisting()) || !(await open.isDisplayed())) {
       return true
@@ -373,7 +400,7 @@ export async function chooseOption(trigger: string, option: string) {
 /** Waits for the inspector to save what was just changed. */
 export async function saved() {
   await browser.pause(100)
-  await browser.waitUntil(async () => (await $('[data-save-status]').getText()).includes('Guardado'), {
+  await browser.waitUntil(async () => (await $('[data-save-status]').getText()).includes(t('editor.inspector.saved')), {
     timeoutMsg: 'the key was not saved',
   })
 }
@@ -383,7 +410,7 @@ export async function setColor(label: string, hex: string) {
   const trigger = $(`[data-color-picker][aria-label="${label}"]`)
   await trigger.scrollIntoView({ block: 'center' })
   await clickOn(trigger)
-  const code = $('[aria-label="Código del color"]')
+  const code = $(`[aria-label="${t('common.colorPicker.hex')}"]`)
   await code.waitForDisplayed()
   await code.setValue(hex)
   await browser.keys(Key.Enter)

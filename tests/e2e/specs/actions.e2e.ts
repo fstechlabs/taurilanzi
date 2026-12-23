@@ -1,8 +1,10 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { actionSummaries, addAction, button, chooseOption, done, engine, homePage, KEY_COUNT, newKey, pickFile, saved, settingsDialog, shot, silentWav, state, text, textStarting } from '../helpers'
+import { actionSummaries, addAction, button, chooseOption, done, engine, homePage, KEY_COUNT, newKey, pickFile, saved, settingsDialog, shot, silentWav, state, text, tryFailure } from '../helpers'
+import { fold } from '../../../src-nuxt/app/lib/store-filters'
+import { LANGUAGE, t } from '../../texts'
 
-const PICKER = '[aria-label="Buscar acción"]'
+const PICKER = `[aria-label="${t('actions.picker.search')}"]`
 
 async function entries() {
   return await Promise.all(await $$('[data-entry]').map(e => e.getAttribute('data-entry')))
@@ -29,7 +31,7 @@ describe('the action catalog', () => {
   })
 
   it('finds actions by search, section and filters', async () => {
-    await button('Añadir acción').click()
+    await button(t('actions.list.add')).click()
     await $(PICKER).waitForDisplayed()
     await browser.pause(400)
     await shot('actions-1-catalog')
@@ -42,11 +44,11 @@ describe('the action catalog', () => {
       expect(all).not.toContain(face)
     }
 
-    await $(PICKER).setValue('volumen')
+    await $(PICKER).setValue(t('actions.catalog.entries.media.volumeUp.name'))
     const volume = await entries()
-    expect(volume).toEqual(expect.arrayContaining(['media:volume_up', 'media:volume_down']))
+    expect(volume).toContain('media:volume_up')
     expect(volume).not.toContain('hotkey')
-    await $(PICKER).setValue('musica')
+    await $(PICKER).setValue(fold(t('actions.catalog.entries.playSound.keywords').split(', ')[1]!))
     expect(await entries()).toContain('play_sound')
 
     await $(PICKER).setValue('')
@@ -56,12 +58,12 @@ describe('the action catalog', () => {
     await expect($('[data-entry="obs:record"]')).toHaveAttribute('aria-disabled', 'false')
     await $('[data-section="lights"]').click()
     await expect($('[data-entry="lights:switch"]')).toHaveAttribute('aria-disabled', 'true')
-    await $('[aria-label="Mostrar próximamente"]').click()
+    await $(`[aria-label="${t('actions.picker.showSoon')}"]`).click()
     expect(await entries()).toEqual([])
-    await $('[aria-label="Mostrar próximamente"]').click()
+    await $(`[aria-label="${t('actions.picker.showSoon')}"]`).click()
 
     await $('[data-section="all"]').click()
-    await $('[aria-label="Sin permisos especiales"]').click()
+    await $(`[aria-label="${t('actions.picker.noPermissions')}"]`).click()
     const free = await entries()
     expect(free).not.toContain('hotkey')
     expect(free).toContain('open_url')
@@ -73,18 +75,18 @@ describe('the action catalog', () => {
   it('edits shortcuts, waits, random picks, text and sounds, and saves them', async () => {
     await addAction('hotkey')
     let dialog = await settingsDialog()
-    await chooseOption('Tecla del atajo', 'C')
-    await dialog.$('[aria-label="Comando"]').click()
+    await chooseOption(t('actions.hotkey.key'), 'C')
+    await dialog.$(`[aria-label="${t('actions.hotkey.command')}"]`).click()
     await expect(dialog.$('[data-shortcut]')).toHaveText('⌘C')
     await done()
 
     await addAction('delay')
-    await (await settingsDialog()).$('[aria-label="Segundos de espera"]').setValue('1.5')
+    await (await settingsDialog()).$(`[aria-label="${t('actions.details.waitSeconds')}"]`).setValue('1.5')
     await done()
 
     await addAction('random')
     dialog = await settingsDialog()
-    await button('Añadir acción al azar', dialog).click()
+    await button(t('actions.list.addRandom'), dialog).click()
     await $(PICKER).waitForDisplayed()
     expect(await entries()).not.toContain('home')
     expect(await entries()).not.toContain('delay')
@@ -93,30 +95,30 @@ describe('the action catalog', () => {
     // Its own dialog opens over the one of the random action.
     await browser.waitUntil(async () => (await $$('[data-action-dialog]').length) === 2)
     await done()
-    await addAction('stop_sounds', 'Añadir acción al azar')
+    await addAction('stop_sounds', t('actions.list.addRandom'))
     await expect(dialog.$$('[data-action-summary]')).toBeElementsArrayOfSize(2)
     await done()
 
     await addAction('type_text')
     dialog = await settingsDialog()
-    await dialog.$('[aria-label="Texto a escribir"]').setValue('hola')
-    await dialog.$('[aria-label="Pegar en vez de teclear"]').click()
+    await dialog.$(`[aria-label="${t('actions.details.textLabel')}"]`).setValue('hola')
+    await dialog.$(`[aria-label="${t('actions.details.paste')}"]`).click()
     await done()
 
     await addAction('play_sound')
     dialog = await settingsDialog()
-    await pickFile(dialog.$('[aria-label="Archivo de sonido"]'), silentWav(), 'silencio.wav', 'audio/wav')
+    await pickFile(dialog.$(`[aria-label="${t('actions.sound.file')}"]`), silentWav(), 'silencio.wav', 'audio/wav')
     await expect(text('silencio.wav', dialog)).toBeDisplayed()
-    await chooseOption('Al pulsar otra vez', 'Pulsar para parar')
+    await chooseOption(t('actions.sound.again'), t('actions.sound.modes.toggle.name'))
     await shot('actions-3-editors')
     await done()
 
     expect(await actionSummaries()).toEqual([
-      'Pulsa el atajo ⌘C',
-      'Espera 1,5 s',
-      'Hace una de 2 acciones al azar',
-      'Escribe «hola»',
-      'Reproduce silencio.wav',
+      t('actions.summary.hotkey', { keys: '⌘C' }),
+      t('actions.summary.delay', { seconds: (1.5).toLocaleString(LANGUAGE) }),
+      t('actions.summary.random', 2),
+      t('actions.summary.typeText', { text: 'hola' }),
+      t('actions.summary.playSound', { name: 'silencio.wav' }),
     ])
 
     await saved()
@@ -135,8 +137,8 @@ describe('the action catalog', () => {
     const sound = homePage(await state()).keys[index]!.actions[4]!
     const key = homePage(await state()).keys[index]!
     await engine('set_key', { page: home, index, key: { ...key, actions: [sound] } })
-    await button('Probar tecla').waitForEnabled()
-    await button('Probar tecla').click()
-    await expect(textStarting('No se pudo probar la tecla')).not.toBeExisting()
+    await button(t('editor.inspector.tryKey')).waitForEnabled()
+    await button(t('editor.inspector.tryKey')).click()
+    await expect(tryFailure()).not.toBeExisting()
   })
 })

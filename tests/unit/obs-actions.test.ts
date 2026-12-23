@@ -2,18 +2,19 @@ import { describe, expect, test } from 'bun:test'
 import type { Action, ObsCommand } from '../../src-nuxt/app/ipc/bindings'
 import type { KeyDraft, StateDraft } from '../../src-nuxt/app/composables/useKeyEditor'
 import { followInKey, followedCommand, obsError, sameCommand } from '../../src-nuxt/app/lib/actions/obs'
+import { t } from '../texts'
 
 describe('obsError', () => {
   const cases: [ObsCommand, ObsCommand, string][] = [
-    [{ kind: 'set_transition', transition: ' ' }, { kind: 'set_transition', transition: 'Fundido', duration_ms: 300 }, 'Elige la transición'],
-    [{ kind: 'scene_collection', collection: '' }, { kind: 'scene_collection', collection: 'Directo' }, 'Elige la colección de escenas'],
-    [{ kind: 'profile', profile: '' }, { kind: 'profile', profile: 'Twitch' }, 'Elige el perfil de OBS'],
-    [{ kind: 'scene', scene: '  ' }, { kind: 'scene', scene: 'Cámara' }, 'Elige la escena'],
-    [{ kind: 'source_visibility', scene: 'Cámara', source: '', mode: 'toggle' }, { kind: 'source_visibility', scene: 'Cámara', source: 'Logo', mode: 'on' }, 'Elige la escena y la fuente'],
-    [{ kind: 'filter', source: '', filter: 'Desenfoque', mode: 'off' }, { kind: 'filter', source: 'Cámara', filter: 'Desenfoque', mode: 'off' }, 'Elige la fuente y el filtro'],
-    [{ kind: 'media', input: '', control: 'play' }, { kind: 'media', input: 'Intro', control: 'play' }, 'Elige la fuente'],
-    [{ kind: 'mute', input: '', mode: 'toggle' }, { kind: 'mute', input: 'Mic', mode: 'toggle' }, 'Elige la fuente'],
-    [{ kind: 'volume', input: '', change: { type: 'step', db: 3 } }, { kind: 'volume', input: 'Mic', change: { type: 'step', db: -3 } }, 'Elige la fuente'],
+    [{ kind: 'set_transition', transition: ' ' }, { kind: 'set_transition', transition: 'Fundido', duration_ms: 300 }, t('actions.obs.errors.transition')],
+    [{ kind: 'scene_collection', collection: '' }, { kind: 'scene_collection', collection: 'Directo' }, t('actions.obs.errors.collection')],
+    [{ kind: 'profile', profile: '' }, { kind: 'profile', profile: 'Twitch' }, t('actions.obs.errors.profile')],
+    [{ kind: 'scene', scene: '  ' }, { kind: 'scene', scene: 'Cámara' }, t('actions.obs.errors.scene')],
+    [{ kind: 'source_visibility', scene: 'Cámara', source: '', mode: 'toggle' }, { kind: 'source_visibility', scene: 'Cámara', source: 'Logo', mode: 'on' }, t('actions.obs.errors.sceneAndSource')],
+    [{ kind: 'filter', source: '', filter: 'Desenfoque', mode: 'off' }, { kind: 'filter', source: 'Cámara', filter: 'Desenfoque', mode: 'off' }, t('actions.obs.errors.sourceAndFilter')],
+    [{ kind: 'media', input: '', control: 'play' }, { kind: 'media', input: 'Intro', control: 'play' }, t('actions.obs.errors.source')],
+    [{ kind: 'mute', input: '', mode: 'toggle' }, { kind: 'mute', input: 'Mic', mode: 'toggle' }, t('actions.obs.errors.source')],
+    [{ kind: 'volume', input: '', change: { type: 'step', db: 3 } }, { kind: 'volume', input: 'Mic', change: { type: 'step', db: -3 } }, t('actions.obs.errors.source')],
   ]
 
   test('names that must be chosen', () => {
@@ -24,7 +25,7 @@ describe('obsError', () => {
   })
 
   test('transition length stays between 50 ms and 20 s', () => {
-    const message = 'Una transición dura entre 50 ms y 20 s'
+    const message = t('actions.obs.errors.duration')
     expect(obsError({ kind: 'set_transition', transition: 'Corte', duration_ms: 49 })).toBe(message)
     expect(obsError({ kind: 'set_transition', transition: 'Corte', duration_ms: 20001 })).toBe(message)
     expect(obsError({ kind: 'set_transition', transition: 'Corte', duration_ms: 50 })).toBeNull()
@@ -35,12 +36,12 @@ describe('obsError', () => {
   test('volume steps and levels', () => {
     const step = (db: number): ObsCommand => ({ kind: 'volume', input: 'Mic', change: { type: 'step', db } })
     const set = (percent: number): ObsCommand => ({ kind: 'volume', input: 'Mic', change: { type: 'set', percent } })
-    expect(obsError(step(0))).toBe('Un paso de volumen va de 1 a 30 dB')
-    expect(obsError(step(31))).toBe('Un paso de volumen va de 1 a 30 dB')
-    expect(obsError(step(-31))).toBe('Un paso de volumen va de 1 a 30 dB')
+    expect(obsError(step(0))).toBe(t('actions.obs.errors.step'))
+    expect(obsError(step(31))).toBe(t('actions.obs.errors.step'))
+    expect(obsError(step(-31))).toBe(t('actions.obs.errors.step'))
     expect(obsError(step(30))).toBeNull()
     expect(obsError(step(-30))).toBeNull()
-    expect(obsError(set(101))).toBe('El volumen llega hasta 100')
+    expect(obsError(set(101))).toBe(t('actions.obs.errors.volume'))
     expect(obsError(set(100))).toBeNull()
     expect(obsError(set(0))).toBeNull()
   })

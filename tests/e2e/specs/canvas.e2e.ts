@@ -20,12 +20,14 @@ import {
   shot,
   state,
   text,
+  keyTitle,
 } from '../helpers'
+import { engineText, t } from '../../texts'
 
 const OBS = 'E2E OBS'
 
 function keyButton(page: string, index: number) {
-  return node(page).$(`button[aria-label="Tecla ${index + 1}"]`)
+  return node(page).$(`button[aria-label="${t('dock.key.label', { n: index + 1 })}"]`)
 }
 
 function handle(page: string, index: number) {
@@ -82,12 +84,12 @@ describe('the canvas', () => {
   })
 
   it('creates, moves and renames a page', async () => {
-    await button('Nueva página').click()
+    await button(t('editor.canvas.newPage')).click()
     await expect(nodes()).toBeElementsArrayOfSize(existing.size + 1)
     await settle()
     const page = (await state()).pages.find(p => !existing.has(p.id))!
     created = page.id
-    expect(page.name.startsWith('Página ')).toBe(true)
+    expect(page.name).toBe(engineText('pages.numbered', { number: existing.size + 1 }))
     expect(page.keys[0]?.actions).toEqual([{ type: 'back' }])
 
     const header = node(page.name).$('.page-drag')
@@ -95,15 +97,15 @@ describe('the canvas', () => {
     await dragPoints({ x: start.x - 60, y: start.y }, { x: start.x + 320, y: start.y + 60 }, 10)
     await settle()
     expect(pageById(await state(), created).position).not.toEqual(page.position)
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await settle()
 
-    await button(`Opciones de ${page.name}`, node(page.name)).click()
-    await menuItem('Renombrar').click()
-    await $('input[aria-label="Nombre de la página"]').setValue(OBS)
-    await button('Guardar', dialog('Renombrar página')).click()
+    await button(t('editor.page.options', { name: page.name }), node(page.name)).click()
+    await menuItem(t('editor.page.rename')).click()
+    await $(`input[aria-label="${t('editor.canvas.pageName')}"]`).setValue(OBS)
+    await button(t('editor.canvas.save'), dialog(t('editor.canvas.rename'))).click()
     await expect(node(OBS)).toBeDisplayed()
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await settle()
     await shot('canvas-1-two-pages')
   })
@@ -122,16 +124,16 @@ describe('the canvas', () => {
 
   it('shows the line as what the key is, and sends a page to the dock', async () => {
     await keyButton(OBS, 0).click()
-    await expect(text(`Tecla 1 · ${OBS}`)).toBeDisplayed()
-    await expect($('[data-key-type-name]')).toHaveText('Volver')
+    await expect(text(keyTitle(1, OBS))).toBeDisplayed()
+    await expect($('[data-key-type-name]')).toHaveText(t('actions.catalog.entries.back.name'))
 
     await keyButton(homeName, free).click()
-    await expect($('[data-key-type-name]')).toHaveText('Ir a página')
-    await expect($('[data-key-type]')).toHaveText(expect.stringContaining(`Va a la página ${OBS}`))
+    await expect($('[data-key-type-name]')).toHaveText(t('actions.catalog.entries.openPage.name'))
+    await expect($('[data-key-type]')).toHaveText(expect.stringContaining(t('actions.summary.openPage', { name: OBS })))
 
-    await button(`Opciones de ${OBS}`, node(OBS)).click()
-    await menuItem('Mostrar en el dock').click()
-    await expect(text('En el dock', node(OBS))).toBeDisplayed()
+    await button(t('editor.page.options', { name: OBS }), node(OBS)).click()
+    await menuItem(t('editor.page.show')).click()
+    await expect(text(t('editor.page.onDock'), node(OBS))).toBeDisplayed()
     expect((await state()).path).toEqual([home, created])
   })
 
@@ -139,9 +141,9 @@ describe('the canvas', () => {
     const pane = await $('.vue-flow__pane').getLocation()
     await clickAt({ x: Math.round(pane.x + 30), y: Math.round(pane.y + 400) })
     await clickLine(await line().getElement())
-    await expect(button('Eliminar tecla y enlace')).toBeDisplayed()
+    await expect(button(t('editor.link.remove'))).toBeDisplayed()
     // The open inspector narrows the canvas: the home page may have fallen out of view.
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await settle()
 
     await pullLine(await line().getElement(), 0.25, 0, 140, 9)
@@ -167,22 +169,22 @@ describe('the canvas', () => {
 
   it('removes a line together with its key', async () => {
     await clickLine(await line().getElement())
-    await button('Eliminar tecla y enlace').click()
+    await button(t('editor.link.remove')).click()
     await expect(line()).not.toBeExisting()
     expect(homePage(await state()).keys[free]).toBeUndefined()
   })
 
   it('moves between keys with the arrows and deletes the selected key with Delete', async () => {
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await settle()
     const where = async () => node(homeName).getLocation()
     const before = await where()
     await keyButton(homeName, 0).click()
-    await expect(text(`Tecla 1 · ${homeName}`)).toBeDisplayed()
+    await expect(text(keyTitle(1, homeName))).toBeDisplayed()
     await browser.keys(Key.ArrowRight)
-    await expect(text(`Tecla 2 · ${homeName}`)).toBeDisplayed()
+    await expect(text(keyTitle(2, homeName))).toBeDisplayed()
     await browser.keys(Key.ArrowDown)
-    await expect(text(`Tecla 7 · ${homeName}`)).toBeDisplayed()
+    await expect(text(keyTitle(7, homeName))).toBeDisplayed()
     await browser.action('key').down(Key.Shift).down(Key.ArrowRight).up(Key.ArrowRight).up(Key.Shift).perform()
     await settle()
     expect(await where()).toEqual(before)
@@ -190,7 +192,7 @@ describe('the canvas', () => {
     await drag(handle(homeName, free), node(OBS))
     await expect(line()).toBeExisting()
     await keyButton(homeName, free).click()
-    await clickOn(text('Vista previa real · 196 × 196'))
+    await clickOn(text(t('editor.inspector.preview', { size: '196 × 196' })))
     // A real click there would also take the focus off the key; the made-up one does not.
     await browser.execute(() => (document.activeElement as HTMLElement | null)?.blur())
     await browser.keys(Key.Backspace)
@@ -203,7 +205,7 @@ describe('the canvas', () => {
     await browser.keys(Key.Delete)
     await expect(line()).not.toBeExisting()
     expect(homePage(await state()).keys[free]).toBeUndefined()
-    await button('Deshacer').click()
+    await button(t('editor.canvas.undo')).click()
     await expect(line()).toBeExisting()
     await engine('clear_key', { page: home, index: free })
     await expect(line()).not.toBeExisting()
@@ -248,21 +250,21 @@ describe('the canvas', () => {
     await drag(handle(homeName, free), node(OBS))
     await expect(line()).toBeExisting()
     await clickOn(keyButton(homeName, free), { button: 'right' })
-    await menuItem('Eliminar tecla').click()
+    await menuItem(t('dock.key.remove')).click()
     await expect(line()).not.toBeExisting()
     expect(homePage(await state()).keys[free]).toBeUndefined()
 
     const before = (await state()).pages.length
     const pane = await $('.vue-flow__pane').getLocation()
     await clickAt({ x: Math.round(pane.x + 40), y: Math.round(pane.y + 100) }, { button: 'right' })
-    await menuItem('Nueva página aquí').click()
+    await menuItem(t('editor.canvas.newPageHere')).click()
     await expect(nodes()).toBeElementsArrayOfSize(before + 1)
     const extra = (await state()).pages.find(p => !existing.has(p.id) && p.id !== created)!
     await engine('delete_page', { page: extra.id })
     await expect(nodes()).toBeElementsArrayOfSize(before)
 
     await clickOn(node(OBS).$('.page-drag'), { button: 'right' })
-    await expect(menuItem('Renombrar')).toBeDisplayed()
+    await expect(menuItem(t('editor.page.rename'))).toBeDisplayed()
     await browser.keys(Key.Escape)
     await expect($('[role="menu"]')).not.toBeExisting()
   })
@@ -270,29 +272,29 @@ describe('the canvas', () => {
   it('deletes a page and the lines into it', async () => {
     await drag(handle(homeName, free), node(OBS))
     await expect(line()).toBeExisting()
-    await button(`Opciones de ${OBS}`, node(OBS)).click()
-    await menuItem('Eliminar').click()
+    await button(t('editor.page.options', { name: OBS }), node(OBS)).click()
+    await menuItem(t('editor.page.remove')).click()
     await expect(nodes()).toBeElementsArrayOfSize(existing.size)
     await expect(line()).not.toBeExisting()
     const snapshot = await state()
     expect(homePage(snapshot).keys[free]?.actions).toEqual([])
     expect(snapshot.path).toEqual([home])
 
-    await button('Deshacer').click()
+    await button(t('editor.canvas.undo')).click()
     await expect(node(OBS)).toBeDisplayed()
     await expect(line()).toBeExisting()
     expect(homePage(await state()).keys[free]?.actions).toEqual([{ type: 'open_page', page: created }])
     expect(homePage(await state()).keys[free]?.kind).toBe('action')
-    await button('Rehacer').click()
+    await button(t('editor.canvas.redo')).click()
     await expect(node(OBS)).not.toBeExisting()
   })
 
   it('duplicates a key next to it, or onto a page of its own when its page is full', async () => {
     const full = await engine<string>('create_page', { name: 'E2E Llena', position: { x: 0, y: 600 } })
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await settle()
     await clickOn(keyButton('E2E Llena', 0), { button: 'right' })
-    await menuItem('Duplicar tecla').click()
+    await menuItem(t('dock.key.duplicate')).click()
     await settle()
     expect(Object.keys(pageById(await state(), full).keys)).toEqual(['0', '1'])
 
@@ -301,14 +303,14 @@ describe('the canvas', () => {
     }
     const before = (await state()).pages.length
     await clickOn(keyButton('E2E Llena', 0), { button: 'right' })
-    await menuItem('Duplicar tecla').click()
+    await menuItem(t('dock.key.duplicate')).click()
     await expect(nodes()).toBeElementsArrayOfSize(before + 1)
     const snapshot = await state()
     const copy = snapshot.pages.find(p => !existing.has(p.id) && p.id !== full)!
     expect(Object.keys(copy.keys)).toEqual(['0', '1'])
     expect(copy.keys[0]?.actions).toEqual([{ type: 'back' }])
     expect(copy.keys[1]).toEqual(pageById(snapshot, full).keys[0])
-    await expect($(`//*[contains(normalize-space(), "Tecla 2 · ${copy.name}")]`)).toBeDisplayed()
+    await expect($(`//*[contains(normalize-space(), "${keyTitle(2, copy.name)}")]`)).toBeDisplayed()
     // The canvas brings the new page into view: centred on it.
     await browser.waitUntil(() => browser.execute((name) => {
       const page = document.querySelector(`.vue-flow__node:has([data-page="${name}"])`)!.getBoundingClientRect()
@@ -320,7 +322,7 @@ describe('the canvas', () => {
   it('copies a key by dragging it with Shift, asking before it replaces another', async () => {
     const page = await engine<string>('create_page', { name: 'E2E Copias', position: { x: 0, y: 1200 } })
     await engine('set_key', { page, index: 4, key: homePage(await state()).keys[0] })
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await settle()
     const copyDrag = async (from: number, to: number) => {
       await browser.action('key').down(Key.Shift).perform(true)
@@ -330,7 +332,7 @@ describe('the canvas', () => {
     const keys = async () => pageById(await state(), page).keys
 
     await copyDrag(0, 3)
-    await expect($('//*[contains(normalize-space(), "Tecla 4 · E2E Copias")]')).toBeDisplayed()
+    await expect($(`//*[contains(normalize-space(), "${keyTitle(4, 'E2E Copias')}")]`)).toBeDisplayed()
     let now = await keys()
     expect(now[3]).toEqual(now[0])
 
@@ -338,12 +340,12 @@ describe('the canvas', () => {
     await copyDrag(0, 4)
     await expect($('[data-replace-key]')).toBeDisplayed()
     await shot('canvas-6-replace')
-    await button('Cancelar').click()
+    await button(t('editor.canvas.cancel')).click()
     await $('[data-replace-key]').waitForExist({ reverse: true })
     expect((await keys())[4]).toEqual(other)
 
     await copyDrag(0, 4)
-    await button('Sustituir').click()
+    await button(t('dock.key.replace')).click()
     await browser.waitUntil(async () => (await keys())[4]?.actions[0]?.type === 'back', { timeoutMsg: 'the key was not replaced' })
     now = await keys()
     expect(now[4]).toEqual(now[0])

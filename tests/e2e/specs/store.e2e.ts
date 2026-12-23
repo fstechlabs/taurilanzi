@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { $, $$, browser, expect } from '@wdio/globals'
 import type { PluginCatalog } from '../../../src-nuxt/app/ipc/bindings'
-import { STORE_PORT, button, engine, menuItem, shot } from '../helpers'
+import { STORE_PORT, button, engine, menuItem, shot, fixtureTexts } from '../helpers'
+import { LANGUAGE, t } from '../../texts'
 
 const PLUGIN = 'com.taurilanzi.e2e.counter'
 const FOLDER = 'com.taurilanzi.e2e.ulanziPlugin'
@@ -84,7 +85,7 @@ describe('plugins of the stores', () => {
         version: offered,
         description: 'Counts presses.',
         longDescription: 'Counts every press of its key.',
-        i18n: { es: { name: 'Contador de la comunidad', description: 'Cuenta pulsaciones.' } },
+        i18n: { [LANGUAGE]: { name: 'Community counter', description: 'Translated.' } },
         icon: `${BASE}/icon.svg`,
         screenshots: [`${BASE}/shot.svg`],
         deviceTypes: ['deck'],
@@ -215,6 +216,7 @@ describe('plugins of the stores', () => {
   })
   const details = () => $('[data-store-details]')
   const count = () => $('[data-store-count]')
+  const plugins = (n: number) => t('plugins.store.count', n)
 
   before(async () => {
     await new Promise<void>(resolve => server.listen(STORE_PORT, '127.0.0.1', resolve))
@@ -230,24 +232,24 @@ describe('plugins of the stores', () => {
     rmSync(work, { recursive: true, force: true })
   })
 
-  it('lists what runs on a Mac with a D200 from every store, the free ones, in Spanish', async () => {
-    await button('Instalar plugin').click()
+  it('lists what runs on a Mac with a D200 from every store, the free ones, in the app\'s language', async () => {
+    await button(t('plugins.list.add')).click()
     await expect($('[data-store-dialog]')).toBeDisplayed()
-    await expect($('[aria-label="Buscar plugins"]')).toBeFocused()
+    await expect($(`[aria-label="${t('plugins.store.searchLabel')}"]`)).toBeFocused()
     const counter = $(`[data-store-plugin="${FOLDER}"]`)
     await counter.waitForDisplayed({ timeout: 15_000 })
-    await expect(counter).toHaveText(expect.stringContaining('Contador de la comunidad'))
-    await expect($('[data-store-plugin="ulanzi:7"]')).toHaveText(expect.stringContaining('Marketplace de Ulanzi'))
+    await expect(counter).toHaveText(expect.stringContaining('Community counter'))
+    await expect($('[data-store-plugin="ulanzi:7"]')).toHaveText(expect.stringContaining(t('plugins.store.from.ulanzi')))
     await expect($('[data-store-plugin="com.taurilanzi.risky.ulanziPlugin"]')).toBeDisplayed()
-    await expect($('[data-store-plugin="mirabox:77"]')).toHaveText(expect.stringContaining('Mirabox Space'))
+    await expect($('[data-store-plugin="mirabox:77"]')).toHaveText(expect.stringContaining(t('plugins.store.from.mirabox')))
     await expect($('[data-store-plugin="mirabox:78"]')).not.toBeExisting()
     await expect($('[data-store-plugin="ulanzi:8"]')).not.toBeExisting()
     await expect($('[data-store-plugin="com.taurilanzi.windows.ulanziPlugin"]')).not.toBeExisting()
     await expect($('[data-store-plugin="com.taurilanzi.dial.ulanziPlugin"]')).not.toBeExisting()
-    await expect($(`[data-store-plugin="openaction:${OPEN_ACTION}"]`)).toHaveText(expect.stringContaining('OpenAction Marketplace'))
-    await expect($(`[data-store-plugin="elgato:${ARCHIVED}"]`)).toHaveText(expect.stringContaining('Archivo de la Elgato App Store'))
+    await expect($(`[data-store-plugin="openaction:${OPEN_ACTION}"]`)).toHaveText(expect.stringContaining(t('plugins.store.from.open_action')))
+    await expect($(`[data-store-plugin="elgato:${ARCHIVED}"]`)).toHaveText(expect.stringContaining(t('plugins.store.from.elgato_archive')))
     await expect($('[data-store-plugin="openaction:com.taurilanzi.oa.device"]')).not.toBeExisting()
-    await expect(count()).toHaveText('8 plugins')
+    await expect(count()).toHaveText(plugins(8))
     const order = await $$('[data-store-plugin]').map(p => p.getAttribute('data-store-plugin'))
     // The first of each store, then by name; stores that count no downloads last.
     expect(order).toEqual([
@@ -261,10 +263,10 @@ describe('plugins of the stores', () => {
       `openaction:${OPEN_ACTION}`,
     ])
     await browser.waitUntil(async () => await counter.$('img').getProperty('naturalWidth') as number > 0, { timeoutMsg: 'the icon did not load' })
-    await button('Recargar listados').click()
-    await expect(count()).toHaveText('8 plugins')
-    await button('Instalar a mano').click()
-    for (const item of ['Instalar desde un archivo…', 'Instalar desde una carpeta…', 'Buscar plugins nuevos', 'Abrir la carpeta de plugins']) {
+    await button(t('plugins.store.reload')).click()
+    await expect(count()).toHaveText(plugins(8))
+    await button(t('plugins.store.manual')).click()
+    for (const item of [t('plugins.list.fromZip'), t('plugins.list.fromFolder'), t('plugins.list.reload'), t('plugins.list.openFolder')]) {
       await expect(menuItem(item)).toBeDisplayed()
     }
     await browser.keys('Escape')
@@ -282,55 +284,55 @@ describe('plugins of the stores', () => {
     const place = () => browser.execute(() => (document.querySelector('[data-store-source="community"]') as HTMLElement).offsetTop)
     const before = await place()
     await $('[data-store-source="community"]').click()
-    await expect(count()).toHaveText('2 plugins')
+    await expect(count()).toHaveText(plugins(2))
     // The filters stay where they were as the button to clear them shows.
     expect(await place()).toBe(before)
     await expect($('[data-store-plugin="ulanzi:7"]')).not.toBeExisting()
     await expect($('[data-store-kind="tools"]')).toBeDisabled()
     await $('[data-store-source="all"]').click()
     await $('[data-store-kind="tools"]').click()
-    await expect(count()).toHaveText('1 plugin')
+    await expect(count()).toHaveText(plugins(1))
     await shot('store-filtered')
-    await button('Quitar filtros').click()
+    await button(t('plugins.store.clear')).click()
     await expect($('[data-store-status="updates"]')).toBeDisabled()
-    const search = $('[aria-label="Buscar plugins"]')
-    await search.setValue('pulsaciones')
-    await expect(count()).toHaveText('1 plugin')
-    await expect($('[data-store-sort]')).toHaveText('Más relevantes')
-    await search.setValue('creatividad')
-    await expect(count()).toHaveText('1 plugin')
+    const search = $(`[aria-label="${t('plugins.store.searchLabel')}"]`)
+    await search.setValue('translated')
+    await expect(count()).toHaveText(plugins(1))
+    await expect($('[data-store-sort]')).toHaveText(t('plugins.store.sorts.relevance'))
+    await search.setValue(t('plugins.store.kinds.creative'))
+    await expect(count()).toHaveText(plugins(1))
     await expect($('[data-store-plugin="mirabox:77"]')).toBeDisplayed()
-    await button('Borrar la búsqueda').click()
-    await expect($('[data-store-sort]')).toHaveText('Más populares')
+    await button(t('plugins.store.clearSearch')).click()
+    await expect($('[data-store-sort]')).toHaveText(t('plugins.store.sorts.popular'))
     await $('[data-store-kind="creative"]').click()
-    await expect(count()).toHaveText('1 plugin')
+    await expect(count()).toHaveText(plugins(1))
     await expect($('[data-store-plugin="mirabox:77"]')).toBeDisplayed()
-    await button('Quitar filtros').click()
-    await expect(count()).toHaveText('8 plugins')
+    await button(t('plugins.store.clear')).click()
+    await expect(count()).toHaveText(plugins(8))
     await expect($('[data-store-clear]')).not.toBeDisplayed()
   })
 
   it('warns about findings and only downloads from the stores\' hosts', async () => {
     await $('[data-store-plugin="com.taurilanzi.risky.ulanziPlugin"]').click()
-    await expect(details()).toHaveText(expect.stringContaining('ha encontrado avisos'))
-    await expect(details()).toHaveText(expect.stringContaining('diales'))
-    await expect(details().$('[data-store-origin]')).toHaveText('Ulanzi Community Store')
+    await expect(details()).toHaveText(expect.stringContaining(t('plugins.store.warning', { findings: t('plugins.store.high', { n: 2 }) })))
+    await expect(details()).toHaveText(expect.stringContaining(t('plugins.store.dials')))
+    await expect(details().$('[data-store-origin]')).toHaveText(t('plugins.store.from.community'))
     await shot('store-warning')
-    await button('Instalar', details()).click()
+    await button(t('plugins.store.install'), details()).click()
     const consent = $('[data-store-consent]')
-    await expect(consent).toHaveText(expect.stringContaining('ha encontrado avisos'))
+    await expect(consent).toHaveText(expect.stringContaining(t('plugins.store.consent.findings', { who: 'Someone' })))
     await browser.pause(400)
     await shot('store-consent')
-    await button('Instalar', consent).click()
+    await button(t('plugins.store.consent.accept'), consent).click()
     await expect($('[data-toast]')).toHaveText(expect.stringContaining('downloads.example.com'))
   })
 
   it('installs a Python plugin of Ulanzi\'s Marketplace, which connects', async () => {
     await $('[data-store-plugin="ulanzi:7"]').click()
-    await expect(details().$('[data-store-origin]')).toHaveText('Marketplace de Ulanzi')
-    await button('Instalar', details()).click()
-    await expect($('[data-store-consent]')).toHaveText(expect.stringContaining('Marketplace de Ulanzi no revisa el código'))
-    await button('Instalar', $('[data-store-consent]')).click()
+    await expect(details().$('[data-store-origin]')).toHaveText(t('plugins.store.from.ulanzi'))
+    await button(t('plugins.store.install'), details()).click()
+    await expect($('[data-store-consent]')).toHaveText(expect.stringContaining(t('plugins.store.consent.unchecked', { store: t('plugins.store.from.ulanzi'), who: 'Taurilanzi' })))
+    await button(t('plugins.store.consent.accept'), $('[data-store-consent]')).click()
     await details().$('[data-store-installed]').waitForDisplayed({ timeout: 20_000 })
     await browser.waitUntil(async () => (await installed(PYTHON))?.connected === true, { timeout: 20_000, timeoutMsg: 'the Python plugin did not connect' })
     expect((await installed(PYTHON))?.runtime).toBe('python')
@@ -339,29 +341,29 @@ describe('plugins of the stores', () => {
 
   it('installs a Stream Dock plugin of Mirabox Space, which connects', async () => {
     await $('[data-store-plugin="mirabox:77"]').click()
-    await expect(details().$('[data-store-origin]')).toHaveText('Mirabox Space')
-    await button('Instalar', details()).click()
-    await button('Instalar', $('[data-store-consent]')).click()
+    await expect(details().$('[data-store-origin]')).toHaveText(t('plugins.store.from.mirabox'))
+    await button(t('plugins.store.install'), details()).click()
+    await button(t('plugins.store.consent.accept'), $('[data-store-consent]')).click()
     await details().$('[data-store-installed]').waitForDisplayed({ timeout: 20_000 })
     await browser.waitUntil(async () => (await installed(STREAM_DOCK))?.connected === true, { timeout: 20_000, timeoutMsg: 'the Stream Dock plugin did not connect' })
     const plugin = await installed(STREAM_DOCK)
-    expect(plugin).toMatchObject({ protocol: 'stream_deck', runtime: 'node', name: 'Contador Stream Dock' })
+    expect(plugin).toMatchObject({ protocol: 'stream_deck', runtime: 'node', name: fixtureTexts(STREAM_DOCK_FOLDER).Name })
   })
 
   it('installs from OpenDeck\'s stores the latest release and what the archive keeps', async () => {
     await $(`[data-store-plugin="openaction:${OPEN_ACTION}"]`).click()
-    await expect(details().$('[data-store-origin]')).toHaveText('OpenAction Marketplace')
-    await button('Instalar', details()).click()
-    await expect($('[data-store-consent]')).toHaveText(expect.stringContaining('OpenAction Marketplace no revisa el código'))
-    await button('Instalar', $('[data-store-consent]')).click()
+    await expect(details().$('[data-store-origin]')).toHaveText(t('plugins.store.from.open_action'))
+    await button(t('plugins.store.install'), details()).click()
+    await expect($('[data-store-consent]')).toHaveText(expect.stringContaining(t('plugins.store.consent.unchecked', { store: t('plugins.store.from.open_action'), who: 'Taurilanzi' })))
+    await button(t('plugins.store.consent.accept'), $('[data-store-consent]')).click()
     await details().$('[data-store-installed]').waitForDisplayed({ timeout: 20_000 })
     await browser.waitUntil(async () => (await installed(OPEN_ACTION))?.connected === true, { timeout: 20_000, timeoutMsg: 'the OpenAction plugin did not connect' })
     expect((await installed(OPEN_ACTION))?.website).toBe('https://github.com/aa/counter')
 
     await $(`[data-store-plugin="elgato:${ARCHIVED}"]`).click()
-    await expect(details().$('[data-store-origin]')).toHaveText('Archivo de la Elgato App Store')
-    await button('Instalar', details()).click()
-    await button('Instalar', $('[data-store-consent]')).click()
+    await expect(details().$('[data-store-origin]')).toHaveText(t('plugins.store.from.elgato_archive'))
+    await button(t('plugins.store.install'), details()).click()
+    await button(t('plugins.store.consent.accept'), $('[data-store-consent]')).click()
     await details().$('[data-store-installed]').waitForDisplayed({ timeout: 20_000 })
     await browser.waitUntil(async () => (await installed(ARCHIVED))?.connected === true, { timeout: 20_000, timeoutMsg: 'the archived plugin did not connect' })
     expect((await installed(ARCHIVED))?.website).toBe('https://github.com/taurilanzi/archived')
@@ -370,14 +372,14 @@ describe('plugins of the stores', () => {
 
   it('installs a plugin the community store checked in one click', async () => {
     await $(`[data-store-plugin="${FOLDER}"]`).click()
-    await button('Instalar', details()).click()
+    await button(t('plugins.store.install'), details()).click()
     await expect($('[data-store-consent]')).not.toBeExisting()
     await details().$('[data-store-installed]').waitForDisplayed({ timeout: 20_000 })
     expect((await installed(PLUGIN))?.version).toBe('1.0.0')
     await browser.keys('Escape')
     await $(`[data-plugin="${PLUGIN}"]`).waitForDisplayed()
     await $(`[data-plugin="${PYTHON}"]`).click()
-    await expect($('[data-plugin-dialog] [data-plugin-runtime]')).toHaveText('Python')
+    await expect($('[data-plugin-dialog] [data-plugin-runtime]')).toHaveText(t('plugins.runtime.python'))
     await browser.keys('Escape')
   })
 
@@ -386,11 +388,11 @@ describe('plugins of the stores', () => {
     await engine('store_plugins', { refresh: true })
     await $(`[data-plugin="${PLUGIN}"]`).click()
     const plugin = $('[data-plugin-dialog]')
-    await button('Actualizar a 1.1.0', plugin).waitForDisplayed({ timeout: 10_000 })
+    await button(t('plugins.updateTo', { version: '1.1.0' }), plugin).waitForDisplayed({ timeout: 10_000 })
     await shot('store-update')
-    await button('Actualizar a 1.1.0', plugin).click()
+    await button(t('plugins.updateTo', { version: '1.1.0' }), plugin).click()
     await browser.waitUntil(async () => (await installed(PLUGIN))?.version === '1.1.0', { timeout: 20_000, timeoutMsg: 'the plugin was not updated' })
-    await button('Actualizar a 1.1.0', plugin).waitForExist({ reverse: true })
+    await button(t('plugins.updateTo', { version: '1.1.0' }), plugin).waitForExist({ reverse: true })
     await browser.keys('Escape')
   })
 })

@@ -15,7 +15,9 @@ import {
   saved,
   shot,
   state,
+  unsaved,
 } from '../helpers'
+import { pieces, t } from '../../texts'
 
 const PASSWORD = 'secreto-e2e'
 
@@ -42,7 +44,7 @@ describe('OBS', () => {
 
   it('offers every action of the OBS plugin in the catalog', async () => {
     await newKey(homePage(await state()).name, keys[0]!)
-    await button('Añadir acción').click()
+    await button(t('actions.list.add')).click()
     await $('[data-section="obs"]').click()
     const entries = await $$('[data-entry^="obs:"]')
     expect(entries.length).toBe(18)
@@ -51,42 +53,44 @@ describe('OBS', () => {
     }
     await shot('obs-catalog')
     await browser.keys(Key.Escape)
-    await $('[aria-label="Buscar acción"]').waitForExist({ reverse: true })
+    await $(`[aria-label="${t('actions.picker.search')}"]`).waitForExist({ reverse: true })
   })
 
   it('records with a key that shows when OBS is recording', async () => {
     await chooseType('obs:record')
-    await expect($('//*[normalize-space()="No tienes ningún servidor de OBS Studio"]')).toBeDisplayed()
-    await button('Añadir servidor de OBS Studio').click()
-    const add = dialog('Nuevo servidor de OBS')
-    await expect(add.$('[aria-label="Nombre"]')).toHaveValue('OBS')
-    await button('Guardar', add).click()
+    await expect($(`//*[normalize-space()="${t('integrations.none', { kind: t('integrations.kinds.obs') })}"]`)).toBeDisplayed()
+    await button(t('integrations.add', { kind: t('integrations.kinds.obs') })).click()
+    const add = dialog(t('integrations.new.obs'))
+    await expect(add.$(`[aria-label="${t('integrations.name')}"]`)).toHaveValue('OBS')
+    await button(t('integrations.save'), add).click()
     await until(async () => (await state()).integrations.some(i => i.kind === 'obs'), 'the server was not added')
     server = (await state()).integrations.find(i => i.kind === 'obs')!.id
-    await button('Cerrar', add).click()
+    await button(t('integrations.close'), add).click()
     await add.waitForExist({ reverse: true })
     await saved()
     const record = { type: 'obs', server, command: { kind: 'record', mode: 'toggle' } }
     expect((await storedKey(keys[0]!))!.kind).toBe('action')
     expect((await storedKey(keys[0]!))!.actions).toEqual([record])
-    await expect($('//*[contains(normalize-space(), "Puedes escribir los nombres a mano")]')).toBeDisplayed()
+    for (const piece of pieces('actions.obs.typeByHand').filter(piece => /\w/.test(piece))) {
+      await expect($(`//*[contains(normalize-space(), "${piece}")]`)).toBeDisplayed()
+    }
 
-    await button('Mostrar en la tecla si está activo').click()
+    await button(t('actions.obs.showOnKey')).click()
     await saved()
     const stored = (await storedKey(keys[0]!))!
     expect(stored.second_state?.actions).toEqual([record])
     expect(stored.second_state?.appearance.background).not.toEqual(stored.appearance.background)
-    await expect($('//*[starts-with(normalize-space(), "La tecla sigue a OBS")]')).toBeDisplayed()
+    await expect($(`//*[normalize-space()="${t('actions.obs.follows', { state: t('actions.obs.while.record') })}"]`)).toBeDisplayed()
     await shot('obs-follow')
   })
 
   it('switches scenes, as one more action, by a name typed without OBS', async () => {
     await newKey(homePage(await state()).name, keys[1]!)
     await addAction('obs:scene')
-    await expect($('[data-save-status]')).toHaveText(expect.stringContaining('elige la escena'))
-    await fill($('input[aria-label="Escena"]'), 'Juego')
+    await expect($('[data-save-status]')).toHaveText(expect.stringContaining(unsaved('actions.obs.errors.scene')))
+    await fill($(`input[aria-label="${t('actions.obs.scene')}"]`), 'Juego')
     // One more action does not change how the key looks.
-    await expect(button('Mostrar en la tecla si está activo')).not.toBeExisting()
+    await expect(button(t('actions.obs.showOnKey'))).not.toBeExisting()
     await saved()
     expect((await storedKey(keys[1]!))!.actions).toEqual([
       { type: 'obs', server, command: { kind: 'scene', scene: 'Juego', preview: false } },
@@ -95,14 +99,14 @@ describe('OBS', () => {
 
   it('keeps the password out of the configuration', async () => {
     await $('a[href="/settings"]').click()
-    await clickOn($('//*[@role="tab"][normalize-space()="Integraciones"]'))
-    await button('Editar OBS').click()
-    const edit = dialog('Servidor de OBS')
-    await expect(edit.$('[aria-label="Servidor"]')).toHaveValue('127.0.0.1')
-    await expect(edit.$('[aria-label="Puerto"]')).toHaveValue('4455')
+    await clickOn($(`//*[@role="tab"][normalize-space()="${t('settings.tabs.integrations')}"]`))
+    await button(t('integrations.editServer', { name: 'OBS' })).click()
+    const edit = dialog(t('integrations.edit.obs'))
+    await expect(edit.$(`[aria-label="${t('integrations.obs.host')}"]`)).toHaveValue('127.0.0.1')
+    await expect(edit.$(`[aria-label="${t('integrations.obs.port')}"]`)).toHaveValue('4455')
 
-    await edit.$('[aria-label="Contraseña"]').setValue(PASSWORD)
-    await button('Guardar', edit).click()
+    await edit.$(`[aria-label="${t('integrations.obs.password')}"]`).setValue(PASSWORD)
+    await button(t('integrations.save'), edit).click()
     await until(async () => Boolean((await state()).obs[server]?.password_set), 'the password was not stored')
     const data = process.env.TAURILANZI_E2E_DATA!
     expect(readFileSync(join(data, 'secrets.json'), 'utf8')).toContain(PASSWORD)
@@ -112,8 +116,8 @@ describe('OBS', () => {
     expect(readFileSync(join(data, 'config.json'), 'utf8')).not.toContain(PASSWORD)
     await shot('obs-settings')
 
-    await button('Borrar la contraseña o el token', edit).click()
+    await button(t('integrations.removeSecret'), edit).click()
     await until(async () => !(await state()).obs[server]?.password_set, 'the password was not removed')
-    await button('Cerrar', edit).click()
+    await button(t('integrations.close'), edit).click()
   })
 })

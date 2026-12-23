@@ -3,6 +3,7 @@ import { Puzzle } from '@lucide/vue'
 import type { DeviceModel, PluginActionInfo, PluginCatalog, PluginInfo } from '../../src-nuxt/app/ipc/bindings'
 import { catalogOf, findAction, inspectorUrl, newPluginAction, pluginImage } from '../../src-nuxt/app/lib/actions/plugins'
 import { keyName } from '../../src-nuxt/app/lib/dock'
+import { t } from '../texts'
 
 function action(changes: Partial<PluginActionInfo> = {}): PluginActionInfo {
   return {
@@ -103,8 +104,8 @@ test('each plugin with actions is a section of the catalog', () => {
   const empty = plugin({ id: 'com.taurilanzi.e2e.empty', actions: [] })
   const { sections, entries } = catalogOf(catalog([plugin(), images, empty]))
   expect(sections).toEqual([
-    { id: 'plugin:com.taurilanzi.e2e.counter', name: 'Pruebas', description: 'Plugin de Taurilanzi' },
-    { id: 'plugin:com.taurilanzi.e2e.images', name: 'Imágenes', description: 'Plugin' },
+    { id: 'plugin:com.taurilanzi.e2e.counter', name: 'Pruebas', description: t('actions.plugins.sectionBy', { author: 'Taurilanzi' }) },
+    { id: 'plugin:com.taurilanzi.e2e.images', name: 'Imágenes', description: t('actions.plugins.section') },
   ])
   expect(entries.map(e => [e.id, e.section, e.name, e.description])).toEqual([
     ['plugin:com.taurilanzi.e2e.counter.count', 'plugin:com.taurilanzi.e2e.counter', 'Contar', 'Suma uno'],
@@ -140,7 +141,7 @@ test('actions that cannot run here are shown but not offered', () => {
   ]))
   const [runs, turns, python, restarting] = entries.map(e => e.soon)
   expect(runs).toBeUndefined()
-  expect(turns).toContain('diales')
+  expect(turns).toBe(t('actions.plugins.forDials'))
   expect(python).toBe(reason)
   expect(restarting).toBeUndefined()
 })

@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test'
 import { failure, reasonOf } from '../../src-nuxt/app/lib/errors'
 
 test('an error says what failed and why', () => {
-  const refused = new Error('Es el único perfil de su dock.')
-  expect(failure('No se ha podido mover el perfil.', refused)).toBe('No se ha podido mover el perfil: Es el único perfil de su dock.')
-  expect(failure('No se ha podido mover el perfil', 'sin conexión')).toBe('No se ha podido mover el perfil: sin conexión')
+  const refused = new Error('It has no neighbour.')
+  expect(failure('It did not move.', refused)).toBe('It did not move: It has no neighbour.')
+  expect(failure('It did not move', 'offline')).toBe('It did not move: offline')
 })
 
 test('without a reason the error says what failed', () => {
-  expect(failure('No se pudo guardar.', new Error(' '))).toBe('No se pudo guardar.')
+  expect(failure('It was not saved.', new Error(' '))).toBe('It was not saved.')
   expect(reasonOf(42)).toBe('42')
 })

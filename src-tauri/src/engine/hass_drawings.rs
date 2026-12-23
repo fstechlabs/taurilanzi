@@ -631,8 +631,8 @@ mod tests {
         let WidgetContent::Tile { value, detail, .. } = &content else {
             unreachable!()
         };
-        assert_eq!(value, "20,0");
-        assert_eq!(detail.as_deref(), Some("→ 22°"));
+        assert_eq!(*value, format!("20{}0", tr!("widgets.decimalSeparator")));
+        assert_eq!(*detail, Some(trf!("hass.tiles.target", value = "22°")));
         let off = self::data(&[(
             "climate.salon",
             entity(
@@ -687,7 +687,10 @@ mod tests {
         let WidgetContent::Tile { badge, on, .. } = content else {
             unreachable!()
         };
-        assert_eq!(badge.as_deref(), Some("35,2 W"));
+        assert_eq!(
+            badge,
+            Some(format!("35{}2 W", tr!("widgets.decimalSeparator")))
+        );
         assert_eq!(on, Some(true));
         let gone = Settings {
             extra: Some("sensor.gone"),
@@ -760,13 +763,13 @@ mod tests {
         };
         assert_eq!(label.as_deref(), Some("light.a"));
         assert_eq!(value, MISSING);
-        assert_eq!(detail.as_deref(), Some("Sin conexión"));
+        assert_eq!(detail.as_deref(), Some(tr!("hass.widgets.offline")));
         assert_eq!(on, Some(false));
         let WidgetContent::Tile { label, detail, .. } = show(&data, &settings("light.b")) else {
             unreachable!()
         };
         assert_eq!(label.as_deref(), Some("light.b"));
-        assert_eq!(detail.as_deref(), Some("No encontrado"));
+        assert_eq!(detail.as_deref(), Some(tr!("hass.widgets.missing")));
         let WidgetContent::Tile { label, .. } = show(&data, &settings("light.a")) else {
             unreachable!()
         };

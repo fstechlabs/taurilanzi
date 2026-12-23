@@ -467,16 +467,16 @@ mod tests {
 
     #[test]
     fn a_new_profile_has_one_empty_home_page() {
-        let mut setup = engine(vec![profile("Perfil 1")]);
+        let mut setup = engine(vec![profile("Only")]);
         let engine = &mut setup.engine;
         let id = engine.create_profile(NewProfile::default(), None).unwrap();
         let created = find(engine, id);
-        assert_eq!(created.name, "Perfil 2");
+        assert_eq!(created.name, trf!("profiles.numbered", number = 2));
         assert!(created.apps.is_empty());
         let [home] = &created.pages[..] else {
             panic!("one page");
         };
-        assert_eq!(home.name, "Inicio");
+        assert_eq!(home.name, tr!("profiles.homePage"));
         assert_eq!(created.home_page, home.id);
         assert!(home.keys.is_empty());
         let named = engine
@@ -486,7 +486,10 @@ mod tests {
         let blank = engine
             .create_profile(NewProfile::default(), Some("   ".into()))
             .unwrap();
-        assert_eq!(find(engine, blank).name, "Perfil 4");
+        assert_eq!(
+            find(engine, blank).name,
+            trf!("profiles.numbered", number = 4)
+        );
     }
 
     #[test]
@@ -518,7 +521,7 @@ mod tests {
         assert_eq!(ids(engine), [id, copy_id, other_id]);
         assert_eq!(find(engine, id), &original);
         let copy = find(engine, copy_id);
-        assert_eq!(copy.name, "Edición (copia)");
+        assert_eq!(copy.name, trf!("profiles.copy", name = "Edición"));
         assert!(copy.apps.is_empty());
         let (copy_home, copy_there) = (copy.pages[0].id, copy.pages[1].id);
         assert!(![home, there].contains(&copy_home) && ![home, there].contains(&copy_there));

@@ -11,20 +11,26 @@ import {
   tileDrawings,
 } from '../../src-nuxt/app/lib/actions/hass'
 import { newWidget } from '../../src-nuxt/app/lib/widgets'
+import { t } from '../texts'
 
 function info(id: string, state: string, attributes: Record<string, unknown> = {}, device: string | null = null): HassEntityInfo {
   return { id, name: id, state, attributes, area: null, device, platform: null, translation_key: null, icon: null, secondary: false }
 }
 
 describe('tileAction', () => {
+  const switches = (words: string) => t('actions.hass.tile.does.switch', {
+    on: t(`actions.hass.switch.${words}.on`),
+    off: t(`actions.hass.switch.${words}.off`),
+  })
+
   test('says what a press does in the words of each domain', () => {
-    expect(tileAction('light.salon')).toBe('Encender / Apagar')
-    expect(tileAction('cover.salon')).toBe('Abrir / Cerrar')
-    expect(tileAction('lock.door')).toBe('Bloquear / Desbloquear')
-    expect(tileAction('scene.movie')).toBe('Activar')
-    expect(tileAction('counter.coffee')).toBe('Sumar uno')
-    expect(tileAction('media_player.tv')).toBe('Reproducir o pausar')
-    expect(tileAction('input_select.mode')).toBe('Siguiente opción')
+    expect(tileAction('light.salon')).toBe(switches('onOff'))
+    expect(tileAction('cover.salon')).toBe(switches('openClose'))
+    expect(tileAction('lock.door')).toBe(switches('lockUnlock'))
+    expect(tileAction('scene.movie')).toBe(t('actions.hass.tile.does.run'))
+    expect(tileAction('counter.coffee')).toBe(t('actions.hass.tile.does.increment'))
+    expect(tileAction('media_player.tv')).toBe(t('actions.hass.media.playPause'))
+    expect(tileAction('input_select.mode')).toBe(t('actions.hass.tile.does.nextOption'))
   })
 
   test('entities that only measure do nothing', () => {
@@ -95,8 +101,8 @@ describe('commands that show an entity', () => {
   test('start without an entity, which they need', () => {
     expect(newCommand('show')).toEqual({ kind: 'show', entity: '' })
     expect(newCommand('tile', 'light.a')).toEqual({ kind: 'tile', entity: 'light.a', press: 'auto' })
-    expect(hassError(newCommand('show'))).toBe('Elige la entidad')
-    expect(hassError(newCommand('tile'))).toBe('Elige la entidad')
+    expect(hassError(newCommand('show'))).toBe(t('actions.hass.errors.entity'))
+    expect(hassError(newCommand('tile'))).toBe(t('actions.hass.errors.entity'))
     expect(hassError(newCommand('tile', 'light.a'))).toBeNull()
   })
 

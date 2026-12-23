@@ -16,6 +16,7 @@ import {
   shot,
   state,
 } from '../helpers'
+import { t } from '../../texts'
 
 const OTHER = 'E2E Otra'
 const PREVIOUS = 15
@@ -53,7 +54,7 @@ describe('dials and page buttons', () => {
     homeName = homePage(await state()).name
     other = await engine<string>('create_page', { name: OTHER, position: { x: 0, y: 900 } })
     await node(OTHER).waitForExist()
-    await button('Ver todo').click()
+    await button(t('editor.canvas.fitAll')).click()
     await browser.pause(500)
   })
 
@@ -80,17 +81,17 @@ describe('dials and page buttons', () => {
     await expect($('[data-dial-inspector]')).toBeDisplayed()
 
     await shiftDrag(control(homeName, FIRST_DIAL), control(OTHER, SECOND_DIAL))
-    await expect($('[data-replace-key]')).toHaveText(expect.stringContaining('¿Sustituir la rueda?'))
-    await button('Cancelar').click()
+    await expect($('[data-replace-key]')).toHaveText(expect.stringContaining(t('dock.dial.replaceTitle')))
+    await button(t('editor.canvas.cancel')).click()
     await $('[data-replace-key]').waitForExist({ reverse: true })
   })
 
   it('duplicates and empties a dial from its menu', async () => {
     await clickOn(control(OTHER, SECOND_DIAL), { button: 'right' })
-    await menuItem('Duplicar la rueda').click()
+    await menuItem(t('dock.dial.duplicate')).click()
     await until(async () => Boolean((await keysOf(other))[LAST_DIAL]), 'the dial was not duplicated')
     await clickOn(control(OTHER, LAST_DIAL), { button: 'right' })
-    await menuItem('Vaciar la rueda').click()
+    await menuItem(t('dock.dial.remove')).click()
     await until(async () => !(await keysOf(other))[LAST_DIAL], 'the dial was not emptied')
   })
 
@@ -106,7 +107,7 @@ describe('dials and page buttons', () => {
     await engine('show_page', { page: home })
     await clickOn(control(homeName, NEXT))
     const inspector = $('[data-page-button-inspector]')
-    await expect(inspector).toHaveText(expect.stringContaining('el dock va a la página siguiente'))
+    await expect(inspector).toHaveText(expect.stringContaining(t('editor.pageButton.goesOn')))
     await expect(inspector.$('[data-try-gesture="long_press"]')).toBeDisabled()
     await inspector.$('[data-try-gesture="press"]').click()
     await until(async () => await shown() === other, 'the page did not change')
@@ -124,7 +125,7 @@ describe('dials and page buttons', () => {
     await shiftDrag(control(homeName, NEXT), control(OTHER, PREVIOUS))
     await until(async () => (await keysOf(other))[PREVIOUS]?.actions[0]?.type === 'home', 'the button was not copied')
     await clickOn(control(homeName, NEXT), { button: 'right' })
-    await menuItem('Vaciar el botón').click()
+    await menuItem(t('dock.pageButton.remove')).click()
     await until(async () => !(await keysOf(home))[NEXT], 'the button was not emptied')
     await engine('press_key', { page: home, index: NEXT, gesture: 'press' })
     await until(async () => await shown() === other, 'the page did not change')
@@ -133,7 +134,7 @@ describe('dials and page buttons', () => {
   it('keeps the edit of a dial on it when another is selected right after', async () => {
     await clickOn(control(OTHER, FIRST_DIAL))
     await $('[data-dial-inspector]').waitForDisplayed()
-    await $('[data-dial-list="press"]').$('button*=Añadir acción').click()
+    await $('[data-dial-list="press"]').$(`button*=${t('actions.list.add')}`).click()
     await $('[data-entry="home"]').waitForDisplayed()
     await $('[data-entry="home"]').click()
     await clickOn(control(OTHER, LAST_DIAL))

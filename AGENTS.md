@@ -24,8 +24,13 @@ in Settings → General (`preferences.language`). Every user-visible text exists
   fills its `{placeholders}`; for everything drawn on keys, shown in menus or returned as an error.
   Logs stay in English. Tests in `src/i18n/messages.rs` check both files have the same keys and
   placeholders and that every key in the code exists.
-- The tests read the Spanish texts: unit tests set Spanish in their setup, the e2e tests run the app
-  with `TAURILANZI_LANGUAGE=es`, and Rust tests are in Spanish unless they set another language.
+- No test contains a translated text: each one names it by its key, and it is read from the locale
+  files. `t('<area>.<key>')` from `tests/texts.ts` for the UI's (unit and e2e) and `engineText` for
+  the engine's; `tr!` and `trf!` in Rust. Data a test makes up (the name of a profile, the title of
+  a key) is not a translation and stays in the test. Elements without a text of their own are found
+  by their `data-…` attributes, never those with one. Tests run in English, but none may depend on
+  it: `TAURILANZI_LANGUAGE=es` runs the unit and e2e ones in Spanish. A new language needs no new
+  tests.
 
 ## Structure
 

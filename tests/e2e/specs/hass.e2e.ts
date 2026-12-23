@@ -2,7 +2,8 @@ import { $, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
 import type { Action, Widget } from '../../../src-nuxt/app/ipc/bindings'
 import { FakeHass } from '../fake-hass'
-import { addAction, button, clickOn, dialog, homePage, KEY_COUNT, newKey, saved, shot, state, text, textStarting } from '../helpers'
+import { addAction, button, clickOn, dialog, homePage, KEY_COUNT, newKey, saved, shot, state, text, tryFailure } from '../helpers'
+import { t } from '../../texts'
 
 const HASS_PORT = 39074
 const TOKEN = 'token-e2e'
@@ -47,7 +48,7 @@ async function chooseEntity(label: string, search: string, entity: string) {
   const field = $(`button[data-hass-entity][aria-label="${label}"]`)
   await field.scrollIntoView({ block: 'center' })
   await clickOn(field)
-  const input = $('input[aria-label="Busca por nombre, área o id"]')
+  const input = $(`input[aria-label="${t('actions.hass.searchEntity')}"]`)
   await input.waitForDisplayed()
   await input.setValue(search)
   const item = $(`[data-entity="${entity}"]`)
@@ -73,7 +74,7 @@ async function chooseInDialog(trigger: string, option: string) {
 }
 
 async function closeAction() {
-  await button('Hecho', dialog()).click()
+  await button(t('actions.details.done'), dialog()).click()
   await $('[data-action-dialog]').waitForExist({ reverse: true })
 }
 
@@ -92,26 +93,26 @@ describe('Home Assistant', () => {
 
   it('draws a curtain as open as it is on a smart tile', async () => {
     await newKeyOf(keys[0]!, 'home_assistant:tile')
-    await button('Añadir servidor de Home Assistant').click()
-    const add = dialog('Nuevo servidor de Home Assistant')
-    await add.$('[aria-label="Dirección"]').setValue(hass.url)
-    await add.$('[aria-label="Token de acceso"]').setValue(TOKEN)
-    await button('Guardar', add).click()
+    await button(t('integrations.add', { kind: t('integrations.kinds.hass') })).click()
+    const add = dialog(t('integrations.new.hass'))
+    await add.$(`[aria-label="${t('integrations.hass.url')}"]`).setValue(hass.url)
+    await add.$(`[aria-label="${t('integrations.hass.token')}"]`).setValue(TOKEN)
+    await button(t('integrations.save'), add).click()
     await until(async () => (await state()).integrations.some(i => i.kind === 'home_assistant'), 'the server was not added')
     server = (await state()).integrations.find(i => i.kind === 'home_assistant')!.id
     await until(async () => (await state()).hass[server]?.status.state === 'connected', 'Home Assistant did not connect')
-    await button('Cerrar', add).click()
+    await button(t('integrations.close'), add).click()
     await add.waitForExist({ reverse: true })
 
-    await chooseEntity('Entidad', 'Cortina', 'cover.salon')
+    await chooseEntity(t('actions.hass.entity'), 'Cortina', 'cover.salon')
     const tile = await widgetOf(keys[0]!, 'hass_tile')
     expect(tile).toMatchObject({ server, entity: 'cover.salon', drawing: 'auto', extra: null })
     await expect(dialog().$('[data-look="tile"]')).toHaveAttribute('data-state', 'on')
-    await expect(dialog().$('[aria-label="Dibujo"]')).toHaveText(expect.stringContaining('Automático: Cortina'))
+    await expect(dialog().$(`[aria-label="${t('widgets.hass.drawing')}"]`)).toHaveText(expect.stringContaining(t('widgets.hass.autoDrawing', { drawing: t('widgets.hass.drawings.curtain') })))
 
-    await chooseInDialog('Dibujo', 'Persiana')
+    await chooseInDialog(t('widgets.hass.drawing'), t('widgets.hass.drawings.shutter'))
     await expect($('[data-action-dialog]')).toBeDisplayed()
-    await button('Nada', dialog()).click()
+    await button(t('actions.hass.tile.nothing'), dialog()).click()
     await shot('hass-tile')
     await closeAction()
     await saved()
@@ -122,27 +123,27 @@ describe('Home Assistant', () => {
 
   it('shows what a plug draws and switches it when pressed', async () => {
     await newKeyOf(keys[1]!, 'home_assistant:tile')
-    await chooseEntity('Entidad', 'Enchufe', 'switch.enchufe')
+    await chooseEntity(t('actions.hass.entity'), 'Enchufe', 'switch.enchufe')
     expect(await widgetOf(keys[1]!, 'hass_tile')).toMatchObject({ entity: 'switch.enchufe', extra: 'sensor.enchufe_potencia' })
-    await expect($('//button[normalize-space()="Encender / Apagar"]')).toHaveAttribute('data-state', 'on')
+    await expect($(`//button[normalize-space()="${t('actions.hass.tile.does.switch', { on: t('actions.hass.switch.onOff.on'), off: t('actions.hass.switch.onOff.off') })}"]`)).toHaveAttribute('data-state', 'on')
     await closeAction()
     await saved()
     expect((await storedKey(keys[1]!))!.actions).toEqual([
       { type: 'home_assistant', server, command: { kind: 'tile', entity: 'switch.enchufe', press: 'auto' } },
     ])
 
-    await button('Probar tecla').waitForEnabled()
-    await button('Probar tecla').click()
+    await button(t('editor.inspector.tryKey')).waitForEnabled()
+    await button(t('editor.inspector.tryKey')).click()
     await until(async () => hass.calls.some(c => c.domain === 'switch' && c.service === 'toggle'), 'the plug was not switched')
     expect(hass.calls.at(-1)!.target).toEqual({ entity_id: 'switch.enchufe' })
   })
 
   it('only shows a thermostat as a tile, without asking Home Assistant for anything', async () => {
     await newKeyOf(keys[2]!, 'home_assistant:show')
-    await chooseEntity('Entidad', 'Termostato', 'climate.salon')
+    await chooseEntity(t('actions.hass.entity'), 'Termostato', 'climate.salon')
     expect(await widgetOf(keys[2]!, 'hass_tile')).toMatchObject({ entity: 'climate.salon', drawing: 'auto' })
     await expect(dialog().$('[data-look="tile"]')).toHaveAttribute('data-state', 'on')
-    await expect(dialog().$('[aria-label="Dibujo"]')).toHaveText(expect.stringContaining('Dial'))
+    await expect(dialog().$(`[aria-label="${t('widgets.hass.drawing')}"]`)).toHaveText(expect.stringContaining(t('widgets.hass.drawings.gauge')))
     await shot('hass-display-only')
     await clickOn(dialog().$('[data-look="card"]'))
     expect(await widgetOf(keys[2]!, 'hass_entity')).toMatchObject({ entity: 'climate.salon' })
@@ -154,17 +155,17 @@ describe('Home Assistant', () => {
     expect((await storedKey(keys[2]!))!.actions).toEqual([show])
 
     const before = hass.calls.length
-    await button('Probar tecla').waitForEnabled()
-    await button('Probar tecla').click()
+    await button(t('editor.inspector.tryKey')).waitForEnabled()
+    await button(t('editor.inspector.tryKey')).click()
     await browser.pause(1000)
     expect(hass.calls.length).toBe(before)
-    await expect(textStarting('No se pudo probar la tecla')).not.toBeExisting()
+    await expect(tryFailure()).not.toBeExisting()
   })
 
   it('switches a plug as one more action, without changing how the key looks', async () => {
     await newKeyOf(keys[3]!, 'basic')
     await addAction('home_assistant:switch')
-    await chooseEntity('Entidad', 'Enchufe', 'switch.enchufe')
+    await chooseEntity(t('actions.hass.entity'), 'Enchufe', 'switch.enchufe')
     await expect($('[data-hass-look]')).not.toBeExisting()
     await closeAction()
     await saved()
@@ -178,19 +179,19 @@ describe('Home Assistant', () => {
   it('keeps the value of a template at the size set for it, or as large as it fits', async () => {
     await newKeyOf(keys[4]!, 'widget:hass_template')
     expect((await widgetOf(keys[4]!, 'hass_template')).style.value_size ?? null).toBeNull()
-    const automatic = $('button[role="switch"][aria-label="Tamaño del valor automático"]')
+    const automatic = $(`button[role="switch"][aria-label="${t('widgets.fields.automaticSize')}"]`)
     await automatic.scrollIntoView({ block: 'center' })
     await expect(automatic).toHaveAttribute('data-state', 'checked')
-    await expect($('[aria-label="Tamaño del valor"]')).not.toBeExisting()
+    await expect($(`[aria-label="${t('widgets.fields.valueSize')}"]`)).not.toBeExisting()
 
     await clickOn(automatic)
     await until(async () => (await widgetOf(keys[4]!, 'hass_template')).style.value_size === 40, 'the size was not set')
-    await expect($('[aria-label="Tamaño del valor"]')).toBeDisplayed()
+    await expect($(`[aria-label="${t('widgets.fields.valueSize')}"]`)).toBeDisplayed()
     await shot('hass-value-size')
 
     await clickOn(automatic)
     await until(async () => (await widgetOf(keys[4]!, 'hass_template')).style.value_size === null, 'the size is still set')
-    await expect($('[aria-label="Tamaño del valor"]')).not.toBeExisting()
+    await expect($(`[aria-label="${t('widgets.fields.valueSize')}"]`)).not.toBeExisting()
     await saved()
   })
 })

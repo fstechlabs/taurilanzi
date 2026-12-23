@@ -984,6 +984,19 @@ mod tests {
         }
     }
 
+    fn fourth_of_march() -> String {
+        trf!(
+            "widgets.date.dayMonth",
+            day = 4,
+            month = tr!("widgets.months.march")
+        )
+    }
+
+    /// `text`, written with a point, with the decimal separator of the language.
+    fn with_decimal(text: &str) -> String {
+        text.replace('.', tr!("widgets.decimalSeparator"))
+    }
+
     const TARGET: &str = "2026-12-31T23:59";
 
     fn before_target(seconds: i64) -> Timestamp {
@@ -1067,16 +1080,36 @@ mod tests {
     }
 
     #[test]
-    fn second_line_in_spanish() {
+    fn the_second_line_names_the_day() {
         let line = |second_line| match digital(false, second_line, Some("UTC")) {
             WidgetContent::DigitalClock { line, .. } => line,
             other => panic!("not a digital clock: {other:?}"),
         };
-        assert_eq!(line(ClockLine::Date).as_deref(), Some("4 de marzo de 2026"));
-        assert_eq!(line(ClockLine::Weekday).as_deref(), Some("Miércoles"));
+        assert_eq!(
+            line(ClockLine::Date).as_deref(),
+            Some(
+                trf!(
+                    "widgets.date.withYear",
+                    date = fourth_of_march(),
+                    year = 2026
+                )
+                .as_str()
+            )
+        );
+        assert_eq!(
+            line(ClockLine::Weekday).as_deref(),
+            Some(tr!("widgets.weekdays.wednesday"))
+        );
         assert_eq!(
             line(ClockLine::WeekdayDate).as_deref(),
-            Some("Miércoles, 4 de marzo")
+            Some(
+                format!(
+                    "{}, {}",
+                    tr!("widgets.weekdays.wednesday"),
+                    fourth_of_march()
+                )
+                .as_str()
+            )
         );
         assert_eq!(line(ClockLine::None), None);
     }
@@ -1121,8 +1154,8 @@ mod tests {
         assert!(close(minute, 5.15 * 6.0), "{minute}");
         assert!(close(hour, (1.0 + 5.15 / 60.0) * 30.0), "{hour}");
         assert_eq!(label, None);
-        assert_eq!(weekday.as_deref(), Some("Miércoles"));
-        assert_eq!(date.as_deref(), Some("4 de marzo"));
+        assert_eq!(weekday.as_deref(), Some(tr!("widgets.weekdays.wednesday")));
+        assert_eq!(date, Some(fourth_of_march()));
         let WidgetContent::AnalogClock {
             hour,
             minute,
@@ -1149,7 +1182,7 @@ mod tests {
         assert_eq!(left_until(TARGET, shifted(500)), Some(0));
         assert_eq!(left_until(TARGET, shifted(1000)), Some(-1));
         assert_eq!(left_until(&format!(" {TARGET} "), at), Some(0));
-        assert_eq!(left_until("mañana", at), None);
+        assert_eq!(left_until("tomorrow", at), None);
         assert_eq!(left_until("", at), None);
     }
 
@@ -1162,11 +1195,17 @@ mod tests {
         );
         assert_eq!(
             countdown(TARGET, "", before_target(86_400 + 5)),
-            ("1 día".into(), Some("00:00:05".into()))
+            (
+                tr!("widgets.countdown.oneDay").into(),
+                Some("00:00:05".into())
+            )
         );
         assert_eq!(
             countdown(TARGET, "", before_target(3 * 86_400 + 3600)),
-            ("3 días".into(), Some("01:00:00".into()))
+            (
+                trf!("widgets.countdown.days", days = 3),
+                Some("01:00:00".into())
+            )
         );
     }
 
@@ -1187,7 +1226,7 @@ mod tests {
     }
 
     #[test]
-    fn rates_in_decimal_units_with_a_comma_below_ten() {
+    fn rates_in_decimal_units_with_one_decimal_below_ten() {
         let shown = |bytes| {
             let rate = rate(bytes);
             format!("{} {}", rate.value, rate.unit)
@@ -1196,12 +1235,12 @@ mod tests {
         assert_eq!(shown(Some(0.0)), "0 B/s");
         assert_eq!(shown(Some(5.4)), "5 B/s");
         assert_eq!(shown(Some(999.0)), "999 B/s");
-        assert_eq!(shown(Some(1000.0)), "1,0 KB/s");
-        assert_eq!(shown(Some(9_440.0)), "9,4 KB/s");
+        assert_eq!(shown(Some(1000.0)), with_decimal("1.0 KB/s"));
+        assert_eq!(shown(Some(9_440.0)), with_decimal("9.4 KB/s"));
         assert_eq!(shown(Some(12_345.0)), "12 KB/s");
-        assert_eq!(shown(Some(1.5e6)), "1,5 MB/s");
+        assert_eq!(shown(Some(1.5e6)), with_decimal("1.5 MB/s"));
         assert_eq!(shown(Some(250e6)), "250 MB/s");
-        assert_eq!(shown(Some(2.5e9)), "2,5 GB/s");
+        assert_eq!(shown(Some(2.5e9)), with_decimal("2.5 GB/s"));
     }
 
     #[test]
@@ -1256,7 +1295,7 @@ mod tests {
         assert_eq!(idle.up, [Some(0.25), None]);
         assert_eq!(
             (idle.peak.value.as_str(), idle.peak.unit.as_str()),
-            ("1,0", "KB/s")
+            (with_decimal("1.0").as_str(), "KB/s")
         );
 
         let busy = network_graph(&[speeds(Some(4e6), Some(1e6)), speeds(Some(2e6), Some(8e6))]);
@@ -1264,12 +1303,12 @@ mod tests {
         assert_eq!(busy.up, [Some(0.125), Some(1.0)]);
         assert_eq!(
             (busy.peak.value.as_str(), busy.peak.unit.as_str()),
-            ("8,0", "MB/s")
+            (with_decimal("8.0").as_str(), "MB/s")
         );
 
         let empty = network_graph(&[]);
         assert!(empty.down.is_empty() && empty.up.is_empty());
-        assert_eq!(empty.peak.value, "1,0");
+        assert_eq!(empty.peak.value, with_decimal("1.0"));
     }
 
     fn content(widget: Widget, timer: TimerNow) -> WidgetContent {
@@ -1318,11 +1357,11 @@ mod tests {
             |zone: &str, at: &str| face(&clock(zone, ""), false, at.parse().unwrap(), &madrid).day;
         assert_eq!(
             day("Pacific/Kiritimati", "2026-03-04T13:05:00Z").as_deref(),
-            Some("mañana")
+            Some(tr!("widgets.worldClocks.tomorrow"))
         );
         assert_eq!(
             day("America/New_York", "2026-03-04T01:00:00Z").as_deref(),
-            Some("ayer")
+            Some(tr!("widgets.worldClocks.yesterday"))
         );
         assert_eq!(day("America/New_York", "2026-03-04T13:05:00Z"), None);
     }
@@ -1343,9 +1382,14 @@ mod tests {
             panic!()
         };
         assert_eq!(
-            (weekday.as_str(), day.as_str(), month.as_str()),
-            ("Miércoles", "4", "Marzo 2026")
+            (weekday.as_str(), day.as_str()),
+            (tr!("widgets.weekdays.wednesday"), "4")
         );
+        assert_eq!(
+            month.to_lowercase(),
+            format!("{} 2026", tr!("widgets.months.march")).to_lowercase()
+        );
+        assert!(month.starts_with(char::is_uppercase), "{month}");
         assert_eq!(today, 4);
         assert_eq!(weeks.len(), 6);
         assert_eq!(weeks[0], [0, 0, 0, 0, 0, 0, 1], "1 March 2026 is a Sunday");
@@ -1386,7 +1430,7 @@ mod tests {
         );
         assert_eq!(
             shows(TimerNow::Done),
-            ("¡Tiempo!".into(), 1.0, TimerPhase::Done)
+            (tr!("widgets.timer.done").into(), 1.0, TimerPhase::Done)
         );
     }
 
@@ -1407,14 +1451,25 @@ mod tests {
         };
         assert_eq!(
             shows(reading(62, Power::Charging, Some(83))),
-            ("62 %".into(), "Cargando · llena en 1:23".into(), false)
+            (
+                "62 %".into(),
+                trf!("widgets.battery.chargingFullIn", time = "1:23"),
+                false
+            )
         );
-        assert_eq!(shows(reading(100, Power::Plugged, None)).1, "Cargada");
+        assert_eq!(
+            shows(reading(100, Power::Plugged, None)).1,
+            tr!("widgets.battery.charged")
+        );
         assert_eq!(
             shows(reading(15, Power::Draining, Some(40))),
-            ("15 %".into(), "Quedan 0:40".into(), true)
+            (
+                "15 %".into(),
+                trf!("widgets.battery.timeLeft", time = "0:40"),
+                true
+            )
         );
-        assert_eq!(shows(Some(None)).1, "Sin batería");
+        assert_eq!(shows(Some(None)).1, tr!("widgets.battery.none"));
         assert_eq!(shows(None).1, "", "not read yet");
     }
 
@@ -1445,7 +1500,10 @@ mod tests {
         else {
             panic!()
         };
-        assert_eq!((title, artist.as_str()), (None, "Nada sonando"));
+        assert_eq!(
+            (title, artist.as_str()),
+            (None, tr!("widgets.nowPlaying.nothing"))
+        );
     }
 
     #[test]
@@ -1460,161 +1518,76 @@ mod tests {
         };
         let (phase, name, _) = at("2000-01-06T18:14:00Z");
         assert!(phase < 0.001, "{phase}");
-        assert_eq!(name, "Luna nueva");
+        assert_eq!(name, tr!("widgets.moon.phases.new"));
         let (_, name, detail) = at("2026-03-03T11:38:00Z");
-        assert_eq!(name, "Luna llena", "the full moon of 3 March 2026");
+        assert_eq!(
+            name,
+            tr!("widgets.moon.phases.full"),
+            "the full moon of 3 March 2026"
+        );
         assert!(detail.starts_with("100 %"), "{detail}");
         let (_, name, detail) = at("2026-02-24T12:00:00Z");
-        assert_eq!(name, "Cuarto creciente");
-        assert!(detail.contains("llena en 7 días"), "{detail}");
+        assert_eq!(name, tr!("widgets.moon.phases.firstQuarter"));
+        let in_a_week = trf!("widgets.moon.inDays", days = 7);
+        let full = format!("{} {in_a_week}", tr!("widgets.moon.next.full"));
+        assert!(detail.ends_with(&full), "{detail}");
     }
 
     #[test]
-    fn the_word_clock_rounds_to_five_minutes() {
-        let words = |time: &str| match word_clock(
-            &format!("2026-03-04T{time}[Europe/Madrid]").parse().unwrap(),
-        ) {
-            WidgetContent::WordClock { lead, hour, rest } => format!("{lead} {hour} {rest}"),
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(words("15:14:00"), "Son las tres y cuarto");
-        assert_eq!(words("13:02:00"), "Es la una en punto");
-        assert_eq!(words("02:33:00"), "Son las tres menos veinticinco");
-        assert_eq!(words("12:58:00"), "Es la una en punto");
-        assert_eq!(words("23:47:00"), "Son las doce menos cuarto");
-        assert_eq!(words("00:30:00"), "Son las doce y media");
-    }
-
-    #[test]
-    fn the_word_clock_in_english() {
-        i18n::set(Language::En);
-        let words = |time: &str| match word_clock(
-            &format!("2026-03-04T{time}[Europe/Madrid]").parse().unwrap(),
-        ) {
-            WidgetContent::WordClock { lead, hour, rest } => (lead, hour, rest),
-            other => panic!("{other:?}"),
-        };
-        let line = |time: &str| {
-            let (lead, hour, rest) = words(time);
-            [lead, hour, rest]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        assert_eq!(
-            words("15:01:00"),
-            ("It's".into(), "three".into(), "o'clock".into())
-        );
-        assert_eq!(
-            words("15:14:00"),
-            ("It's quarter past".into(), "three".into(), String::new())
-        );
-        assert_eq!(line("15:31:00"), "It's half past three");
-        assert_eq!(line("15:40:00"), "It's twenty to four");
-        assert_eq!(line("23:47:00"), "It's quarter to twelve");
-        assert_eq!(line("00:05:00"), "It's five past twelve");
-        assert_eq!(line("12:58:00"), "It's one o'clock");
-        assert_eq!(line("02:33:00"), "It's twenty-five to three");
-    }
-
-    #[test]
-    fn dates_in_english() {
-        i18n::set(Language::En);
-        let line = |second_line| match digital(false, second_line, Some("UTC")) {
-            WidgetContent::DigitalClock { line, .. } => line,
-            other => panic!("not a digital clock: {other:?}"),
-        };
-        assert_eq!(line(ClockLine::Date).as_deref(), Some("March 4, 2026"));
-        assert_eq!(line(ClockLine::Weekday).as_deref(), Some("Wednesday"));
-        assert_eq!(
-            line(ClockLine::WeekdayDate).as_deref(),
-            Some("Wednesday, March 4")
-        );
-        let today = "2026-03-04T12:00:00[Europe/Madrid]"
-            .parse::<Zoned>()
-            .unwrap();
-        let WidgetContent::Calendar { weekday, month, .. } = calendar(&today) else {
-            panic!()
-        };
-        assert_eq!(
-            (weekday.as_str(), month.as_str()),
-            ("Wednesday", "March 2026")
-        );
-        assert_eq!(countdown(TARGET, "", before_target(86_400 + 5)).0, "1 day");
-        assert_eq!(countdown(TARGET, "", before_target(3 * 86_400)).0, "3 days");
-        assert_eq!(countdown(TARGET, "  ", before_target(-60)).0, "Done!");
-        let madrid = TimeZone::get("Europe/Madrid").unwrap();
-        let clock = WorldClock {
-            zone: "Pacific/Kiritimati".into(),
-            label: String::new(),
-        };
-        let at = "2026-03-04T13:05:00Z".parse().unwrap();
-        assert_eq!(
-            face(&clock, false, at, &madrid).day.as_deref(),
-            Some("tomorrow")
-        );
-    }
-
-    #[test]
-    fn english_uses_a_decimal_point_and_its_own_labels() {
-        i18n::set(Language::En);
-        let rate = rate(Some(1.5e6));
-        assert_eq!(format!("{} {}", rate.value, rate.unit), "1.5 MB/s");
-        let WidgetContent::Latency { value, .. } = latency(
-            "",
-            Some(Some(Pings {
-                target: "192.168.1.1".into(),
-                history: vec![Some(4.25)],
-            })),
-        ) else {
-            panic!()
-        };
-        assert_eq!(value, "4.2 ms");
-        let WidgetContent::Latency { value, .. } = latency(
-            "nas",
-            Some(Some(Pings {
-                target: "nas".into(),
-                history: vec![None],
-            })),
-        ) else {
-            panic!()
-        };
-        assert_eq!(value, "No reply");
-
-        let battery = |percent, power, minutes_left| match battery(Some(Some(Battery {
-            percent,
-            power,
-            minutes_left,
-        }))) {
-            WidgetContent::Battery { detail, .. } => detail,
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(
-            battery(62, Power::Charging, Some(83)),
-            "Charging · full in 1:23"
-        );
-        assert_eq!(battery(15, Power::Draining, Some(40)), "0:40 left");
-
-        let now: Zoned = "2026-03-04T12:00:00[Europe/Madrid]".parse().unwrap();
-        let WidgetContent::Meters { meters, .. } = progress(
-            &[Period::Day, Period::Week, Period::Month, Period::Year],
-            &now,
-        ) else {
-            panic!()
-        };
-        let labels: Vec<&str> = meters.iter().map(|m| m.label.as_str()).collect();
-        assert_eq!(labels, ["Day", "Week", "Month", "Year"]);
-        assert_eq!(meter(Metric::Disk, &Readings::default(), &[]).label, "Disk");
-
-        let WidgetContent::Moon { name, detail, .. } =
-            moon("2026-02-24T12:00:00Z".parse().unwrap())
-        else {
-            panic!()
-        };
-        assert_eq!(name, "First quarter");
-        assert!(detail.contains("full in 7 days"), "{detail}");
-        i18n::set(Language::Es);
+    fn the_word_clock_rounds_to_five_minutes_in_every_language() {
+        for language in Language::ALL {
+            i18n::set(language);
+            let words = |time: &str| match word_clock(
+                &format!("2026-03-04T{time}[Europe/Madrid]").parse().unwrap(),
+            ) {
+                WidgetContent::WordClock { lead, hour, rest } => {
+                    let parts = [lead, hour.clone(), rest];
+                    let line = parts.iter().filter(|part| !part.is_empty());
+                    (line.cloned().collect::<Vec<_>>().join(" "), hour)
+                }
+                other => panic!("{other:?}"),
+            };
+            let expected = |lead: &str, phrase: String, hour: &str| {
+                (format!("{lead} {phrase}"), hour.to_owned())
+            };
+            let lead = tr!("widgets.wordClock.lead");
+            let (one, three, twelve) = (
+                tr!("widgets.wordClock.hours.one"),
+                tr!("widgets.wordClock.hours.three"),
+                tr!("widgets.wordClock.hours.twelve"),
+            );
+            let one_sharp = expected(
+                tr!("widgets.wordClock.leadOne"),
+                trf!("widgets.wordClock.minutes.oClock", hour = one),
+                one,
+            );
+            assert_eq!(words("13:02:00"), one_sharp);
+            assert_eq!(words("12:58:00"), one_sharp);
+            for (time, phrase, hour) in [
+                (
+                    "15:14:00",
+                    trf!("widgets.wordClock.minutes.quarterPast", hour = three),
+                    three,
+                ),
+                (
+                    "02:33:00",
+                    trf!("widgets.wordClock.minutes.twentyFiveTo", hour = three),
+                    three,
+                ),
+                (
+                    "23:47:00",
+                    trf!("widgets.wordClock.minutes.quarterTo", hour = twelve),
+                    twelve,
+                ),
+                (
+                    "00:30:00",
+                    trf!("widgets.wordClock.minutes.halfPast", hour = twelve),
+                    twelve,
+                ),
+            ] {
+                assert_eq!(words(time), expected(lead, phrase, hour), "{time}");
+            }
+        }
     }
 
     #[test]
@@ -1639,10 +1612,10 @@ mod tests {
         assert_eq!(
             shown,
             vec![
-                ("Día", "50 %"),
-                ("Semana", "35 %"),
-                ("Mes", "11 %"),
-                ("Año", "17 %")
+                (tr!("widgets.progress.day"), "50 %"),
+                (tr!("widgets.progress.week"), "35 %"),
+                (tr!("widgets.progress.month"), "11 %"),
+                (tr!("widgets.progress.year"), "17 %")
             ],
             "four at most"
         );
@@ -1668,7 +1641,7 @@ mod tests {
         assert_eq!(
             phrase(&[], 5, 0, now()),
             WidgetContent::Phrase {
-                text: "Escribe tus frases".into()
+                text: tr!("widgets.phrases.empty").into()
             }
         );
     }
@@ -1691,7 +1664,11 @@ mod tests {
         };
         assert_eq!(
             (value.as_str(), target.as_str(), peak.as_str()),
-            ("4,2 ms", "Router · 192.168.1.1", "60 ms")
+            (
+                with_decimal("4.2 ms").as_str(),
+                "Router · 192.168.1.1",
+                "60 ms"
+            )
         );
         assert!(ok);
         assert_eq!(history.len(), crate::monitor::PING_HISTORY);
@@ -1706,7 +1683,7 @@ mod tests {
         let WidgetContent::Latency { target, .. } = latency("", Some(None)) else {
             panic!()
         };
-        assert_eq!(target, "Sin router");
+        assert_eq!(target, tr!("widgets.latency.noRouter"));
         let WidgetContent::Latency { value, ok, .. } = latency(
             "nas",
             Some(Some(Pings {
@@ -1716,7 +1693,10 @@ mod tests {
         ) else {
             panic!()
         };
-        assert_eq!((value.as_str(), ok), ("Sin respuesta", false));
+        assert_eq!(
+            (value.as_str(), ok),
+            (tr!("widgets.latency.noReply"), false)
+        );
     }
 
     #[test]
@@ -1734,10 +1714,17 @@ mod tests {
             .collect();
         assert_eq!(
             shown,
-            vec![("CPU", "60 °C"), ("Batería", "30 °C")],
+            vec![
+                ("CPU", "60 °C"),
+                (tr!("widgets.temperatures.battery"), "30 °C")
+            ],
             "missing sensors are left out"
         );
         assert_eq!(meters[0].level, Some(0.5));
+        assert_eq!(
+            meter(Metric::Disk, &Readings::default(), &[]).label,
+            tr!("widgets.systemMonitor.disk")
+        );
 
         let processes = Processes {
             by_cpu: vec![
@@ -1760,7 +1747,11 @@ mod tests {
             .iter()
             .map(|m| (m.label.as_str(), m.text.as_str()))
             .collect();
-        assert_eq!(shown, vec![("Google Chrome…", "25 %"), ("Finder", "3,1 %")]);
+        let share = with_decimal("3.1 %");
+        assert_eq!(
+            shown,
+            vec![("Google Chrome…", "25 %"), ("Finder", share.as_str())]
+        );
 
         let WidgetContent::Meters { meters, .. } = volume(Some(Some(Volume {
             output: Some(40),
@@ -1773,7 +1764,13 @@ mod tests {
             .iter()
             .map(|m| (m.label.as_str(), m.text.as_str()))
             .collect();
-        assert_eq!(shown, vec![("Altavoz", "Silencio"), ("Micro", "—")]);
+        assert_eq!(
+            shown,
+            vec![
+                (tr!("widgets.volume.speakers"), tr!("widgets.volume.muted")),
+                (tr!("widgets.volume.mic"), "—")
+            ]
+        );
     }
 
     #[test]
@@ -1790,12 +1787,18 @@ mod tests {
         };
         assert_eq!(
             watch(0, false),
-            ("00:00".into(), Some("Pulsa para empezar".into()))
+            (
+                "00:00".into(),
+                Some(tr!("widgets.stopwatch.pressToStart").into())
+            )
         );
         assert_eq!(watch(75, true), ("01:15".into(), None));
         assert_eq!(
             watch(3725, false),
-            ("1:02:05".into(), Some("En pausa".into()))
+            (
+                "1:02:05".into(),
+                Some(tr!("widgets.stopwatch.paused").into())
+            )
         );
         let counter = Widget::Counter {
             label: "Cafés".into(),

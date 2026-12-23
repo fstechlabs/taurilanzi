@@ -15,11 +15,14 @@ import {
   saved,
   shot,
   state,
+  fixtureTexts,
 } from '../helpers'
+import { t } from '../../texts'
 
 const PLUGIN = 'com.taurilanzi.e2e.counter'
 const COUNT = `${PLUGIN}.count`
 const FIXTURE = join(import.meta.dirname, '..', 'fixtures', 'com.taurilanzi.e2e.ulanziPlugin')
+const TEXTS = fixtureTexts('com.taurilanzi.e2e.ulanziPlugin')
 /** The inspector of the test plugin calls this server as it loads. */
 const ECHO_PORT = 39071
 
@@ -71,24 +74,24 @@ describe('plugins made for Ulanzi Studio', () => {
     echo.close()
   })
 
-  it('lists the plugin in the sidebar, in Spanish and running', async () => {
+  it('lists the plugin in the sidebar, in the app\'s language and running', async () => {
     const entry = $(`[data-plugin="${PLUGIN}"]`)
     await entry.waitForDisplayed({ timeout: 10_000 })
-    await expect(entry).toHaveText('Contador de prueba')
-    await until(async () => (await entry.$('[title="En marcha"]').isExisting()), 'the plugin does not show as running')
+    await expect(entry).toHaveText(TEXTS.Name)
+    await until(async () => (await entry.$(`[title="${t('plugins.status.running')}"]`).isExisting()), 'the plugin does not show as running')
     await entry.click()
     const details = $('[data-plugin-dialog]')
     await expect(details).toBeDisplayed()
-    await expect(details).toHaveText(expect.stringContaining('Contar'))
-    await expect(details).toHaveText(expect.stringContaining('Para diales u otros modelos'))
-    await expect(details.$('[data-plugin-status]')).toHaveText('En marcha')
+    await expect(details).toHaveText(expect.stringContaining(TEXTS.Actions[0]!.Name))
+    await expect(details).toHaveText(expect.stringContaining(t('plugins.dialog.otherModels')))
+    await expect(details.$('[data-plugin-status]')).toHaveText(t('plugins.status.running'))
     await shot('plugin-details')
     await browser.keys('Escape')
     await details.waitForExist({ reverse: true })
   })
 
   it('offers its actions as types of key and opens the inspector in its window when one is chosen', async () => {
-    await clickOn(node(homePage(await state()).name).$(`button[aria-label="Tecla ${index + 1}"]`))
+    await clickOn(node(homePage(await state()).name).$(`button[aria-label="${t('dock.key.label', { n: index + 1 })}"]`))
     await $('[data-change-type]').click()
     await $(`[data-section="plugin:${PLUGIN}"]`).click()
     await expect($(`[data-entry="plugin:${PLUGIN}.dial"]`)).toHaveAttribute('aria-disabled', 'true')
@@ -115,8 +118,8 @@ describe('plugins made for Ulanzi Studio', () => {
   it('sends presses to the plugin and draws what it answers', async () => {
     const before = await keyImage(index)
     for (let press = 1; press <= 3; press++) {
-      await button('Probar tecla').waitForEnabled()
-      await button('Probar tecla').click()
+      await button(t('editor.inspector.tryKey')).waitForEnabled()
+      await button(t('editor.inspector.tryKey')).click()
       await until(async () => ((await storedAction(index))?.settings as { count?: number })?.count === press, `press ${press} did not reach the plugin`)
     }
     await expect($('[data-toast]')).toHaveText(expect.stringContaining('Tres pulsaciones'))
@@ -127,10 +130,10 @@ describe('plugins made for Ulanzi Studio', () => {
 
   it('offers restarting and removing it on right click, asking before removing', async () => {
     await clickOn($(`[data-plugin="${PLUGIN}"]`), { button: 'right' })
-    await expect(menuItem('Reiniciar')).toBeEnabled()
-    await menuItem('Quitar').click()
+    await expect(menuItem(t('plugins.dialog.restart'))).toBeEnabled()
+    await menuItem(t('plugins.dialog.remove')).click()
     const details = $('[data-plugin-dialog]')
-    await expect(button('¿Quitar el plugin?', details)).toBeDisplayed()
+    await expect(button(t('plugins.dialog.confirmRemove'), details)).toBeDisplayed()
     await browser.keys('Escape')
     await details.waitForExist({ reverse: true })
     expect((await catalog()).plugins.some(p => p.id === PLUGIN)).toBe(true)
@@ -139,11 +142,11 @@ describe('plugins made for Ulanzi Studio', () => {
   it('removes a plugin installed in the app', async () => {
     await $(`[data-plugin="${PLUGIN}"]`).click()
     const details = $('[data-plugin-dialog]')
-    await button('Quitar', details).click()
-    await button('¿Quitar el plugin?', details).click()
+    await button(t('plugins.dialog.remove'), details).click()
+    await button(t('plugins.dialog.confirmRemove'), details).click()
     await $(`[data-plugin="${PLUGIN}"]`).waitForExist({ reverse: true })
     expect((await catalog()).plugins.some(p => p.id === PLUGIN)).toBe(false)
-    await expect($('[data-key-type-name]')).toHaveText('Acción de un plugin no instalado')
+    await expect($('[data-key-type-name]')).toHaveText(t('actions.list.unknownPlugin'))
     await browser.waitUntil(async () => !(await inspectorOpen()), { timeoutMsg: 'the settings window outlived its plugin' })
   })
 })

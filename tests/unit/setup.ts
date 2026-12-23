@@ -1,4 +1,2 @@
-import { setLocale } from '../../src-nuxt/app/lib/i18n'
-
-// The tests check the Spanish texts, whatever the language of the machine running them.
-setLocale('es')
+// Sets the language of the tests, whatever the one of the machine running them.
+import '../texts'

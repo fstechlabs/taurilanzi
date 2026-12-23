@@ -91,19 +91,33 @@ mod tests {
     }
 
     #[test]
-    fn spanish_and_english_have_the_same_keys_and_placeholders() {
-        let es = keys(Language::Es);
-        let en = keys(Language::En);
+    fn every_locale_file_is_a_language_of_the_app() {
+        let mut files: Vec<_> = fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("locales"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|e| e == "json"))
+            .map(|path| path.file_stem().unwrap().to_str().unwrap().to_owned())
+            .collect();
+        files.sort_unstable();
+        let mut languages =
+            Language::ALL.map(|language| language.tag().split('-').next().unwrap().to_owned());
+        languages.sort_unstable();
+        assert_eq!(files, languages);
+    }
+
+    #[test]
+    fn every_language_has_the_same_keys_and_placeholders() {
         fn names<'a>(list: &[(&'a str, &str)]) -> Vec<&'a str> {
             list.iter().map(|(k, _)| *k).collect()
         }
-        assert_eq!(names(&es), names(&en));
-        for ((key, es), (_, en)) in es.iter().zip(&en) {
-            assert!(
-                !es.trim().is_empty() && !en.trim().is_empty(),
-                "{key} is empty"
-            );
-            assert_eq!(placeholders(es), placeholders(en), "{key}");
+        let en = keys(Language::En);
+        for language in Language::ALL {
+            let texts = keys(language);
+            assert_eq!(names(&texts), names(&en), "{language:?}");
+            for ((key, text), (_, en)) in texts.iter().zip(&en) {
+                assert!(!text.trim().is_empty(), "{key} is empty in {language:?}");
+                assert_eq!(placeholders(text), placeholders(en), "{key}, {language:?}");
+            }
         }
     }
 
@@ -152,21 +166,21 @@ mod tests {
 
     #[test]
     fn texts_follow_the_language_and_fill_their_placeholders() {
-        let (key, _) = keys(Language::En)
-            .into_iter()
-            .find(|(key, text)| {
-                text.contains('{') && ES.get(*key).map(String::as_str) != Some(*text)
-            })
-            .expect("some message has a placeholder and differs between languages");
-        let name = placeholders(text(key)).into_iter().next().unwrap();
-        set(Language::En);
-        let english = format(key, &[(&name, &"VALUE")]);
-        assert!(
-            english.contains("VALUE") && !english.contains('{'),
-            "{english}"
-        );
-        set(Language::Es);
-        assert_eq!(text(key), ES[key]);
-        assert_eq!(text("no.such.key"), "no.such.key");
+        for language in Language::ALL {
+            set(language);
+            for (key, expected) in keys(language) {
+                assert_eq!(text(key), expected);
+            }
+            let (key, name) = keys(language)
+                .into_iter()
+                .find_map(|(key, text)| Some((key, placeholders(text).into_iter().next()?)))
+                .expect("some message has a placeholder");
+            let filled = format(key, &[(&name, &"VALUE")]);
+            assert!(
+                filled.contains("VALUE") && !filled.contains(&format!("{{{name}}}")),
+                "{filled}"
+            );
+            assert_eq!(text("no.such.key"), "no.such.key");
+        }
     }
 }

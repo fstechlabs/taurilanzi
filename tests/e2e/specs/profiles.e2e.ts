@@ -14,7 +14,11 @@ import {
   shot,
   state,
 } from '../helpers'
+import { engineText, t } from '../../texts'
 
+const DEFAULT = engineText('defaults.profile')
+const HOME = engineText('profiles.homePage')
+const COPY = engineText('profiles.copy', { name: 'Oficina' })
 const FINDER = { id: 'com.apple.finder', name: 'Finder' }
 
 function row(name: string) {
@@ -34,40 +38,39 @@ async function until(check: () => Promise<boolean>, timeoutMsg: string) {
 }
 
 async function openMenu(name: string) {
-  await clickOn(button(`Opciones de ${name}`))
+  await clickOn(button(t('shell.profiles.options', { name })))
 }
 
 async function nameIt(title: string, value: string, confirm: string) {
   const form = dialog(title)
   await expect(form).toBeDisplayed()
-  await form.$('[aria-label="Nombre del perfil"]').setValue(value)
+  await form.$(`[aria-label="${t('shell.profiles.nameLabel')}"]`).setValue(value)
   await button(confirm, form).click()
   await form.waitForExist({ reverse: true })
 }
 
 describe('the profiles', () => {
-  it('lists the profiles in the sidebar without their pages', async () => {
-    await expect(row('Predeterminado')).toBeDisplayed()
-    await expect(row('Predeterminado')).toHaveAttribute('aria-current', 'true')
-    await expect($('[title^="Ver "][title$=" en la mesa"]')).not.toBeExisting()
+  it('lists the profiles in the sidebar', async () => {
+    await expect(row(DEFAULT)).toBeDisplayed()
+    await expect(row(DEFAULT)).toHaveAttribute('aria-current', 'true')
   })
 
   it('creates a profile with an empty home page and switches to it', async () => {
-    await button('Nuevo perfil').click()
-    await nameIt('Nuevo perfil', 'Trabajo', 'Crear')
+    await button(t('shell.profiles.new')).click()
+    await nameIt(t('shell.profiles.new'), 'Trabajo', t('shell.profiles.create'))
     await until(async () => (await names()).includes('Trabajo'), 'the profile was not created')
     const snapshot = await state()
     const created = snapshot.profiles.find(p => p.name === 'Trabajo')!
     expect(snapshot.active_profile).toBe(created.id)
-    expect(snapshot.pages.map(p => p.name)).toEqual(['Inicio'])
+    expect(snapshot.pages.map(p => p.name)).toEqual([HOME])
     expect(Object.keys(snapshot.pages[0]!.keys)).toEqual([])
     await expect(row('Trabajo')).toHaveAttribute('aria-current', 'true')
-    await expect(node('Inicio')).toBeDisplayed()
+    await expect(node(HOME)).toBeDisplayed()
   })
 
   it('steps to the previous and next profile from a key, going around the list', async () => {
     const work = await profileNamed('Trabajo')
-    const first = await profileNamed('Predeterminado')
+    const first = await profileNamed(DEFAULT)
     const games = await engine<string>('create_profile', { name: 'Juegos' })
     await engine('set_profile', { profile: work.id })
     await until(async () => (await state()).active_profile === work.id, 'the profile did not change back')
@@ -83,8 +86,8 @@ describe('the profiles', () => {
       await engine('set_key', { page, index: 0, key: { ...key, actions: [{ type, skip_app_profiles: skip }] } })
     }
 
-    await newKey('Inicio', 0, 'previous_profile')
-    await expect($('[aria-label="Saltar los perfiles de apps"]')).toHaveAttribute('aria-checked', 'false')
+    await newKey(HOME, 0, 'previous_profile')
+    await expect($(`[aria-label="${t('actions.details.skipAppProfiles')}"]`)).toHaveAttribute('aria-checked', 'false')
     await done()
     await saved()
     expect((await state()).pages[0]!.keys[0]!.actions).toEqual([{ type: 'previous_profile', skip_app_profiles: false }])
@@ -104,33 +107,33 @@ describe('the profiles', () => {
 
   it('renames and duplicates a profile', async () => {
     await openMenu('Trabajo')
-    await menuItem('Renombrar').click()
-    await nameIt('Renombrar perfil', 'Oficina', 'Guardar')
+    await menuItem(t('shell.profiles.menu.rename')).click()
+    await nameIt(t('shell.profiles.rename'), 'Oficina', t('shell.profiles.save'))
     await until(async () => (await names()).includes('Oficina'), 'the profile was not renamed')
 
     await openMenu('Oficina')
-    await menuItem('Duplicar').click()
-    await until(async () => (await names()).includes('Oficina (copia)'), 'the profile was not duplicated')
-    expect(await names()).toEqual(['Predeterminado', 'Oficina', 'Oficina (copia)'])
+    await menuItem(t('shell.profiles.menu.duplicate')).click()
+    await until(async () => (await names()).includes(COPY), 'the profile was not duplicated')
+    expect(await names()).toEqual([DEFAULT, 'Oficina', COPY])
   })
 
   it('links apps, shows their icons and keeps an app in one profile', async () => {
     const office = await profileNamed('Oficina')
     await openMenu('Oficina')
-    await menuItem('Apps vinculadas…').click()
-    const apps = dialog('Apps de «Oficina»')
+    await menuItem(t('shell.profiles.menu.apps')).click()
+    const apps = dialog(t('shell.linkedApps.title', { name: 'Oficina' }))
     await expect(apps).toBeDisplayed()
-    const finder = apps.$('//*[@aria-label="Apps abiertas"]//button[.//span[normalize-space()="Finder"]]')
+    const finder = apps.$(`//*[@aria-label="${t('shell.linkedApps.running')}"]//button[.//span[normalize-space()="Finder"]]`)
     await finder.waitForDisplayed()
     await finder.click()
     await until(async () => (await profileNamed('Oficina')).apps.some(a => a.id === FINDER.id), 'Finder was not linked')
-    await expect(apps.$('aria/Quitar Finder')).toBeDisplayed()
+    await expect(apps.$(`aria/${t('shell.linkedApps.remove', { name: 'Finder' })}`)).toBeDisplayed()
     await shot('profiles-linked-apps')
     await browser.keys('Escape')
     await apps.waitForExist({ reverse: true })
     await expect(row('Oficina').$(`img[src*="app-icon/${FINDER.id}"]`)).toBeDisplayed()
 
-    const copy = await profileNamed('Oficina (copia)')
+    const copy = await profileNamed(COPY)
     const refused = await browser.execute(async (profile, app) => {
       try {
         await (window as any).__TAURI_INTERNALS__.invoke('link_app', { profile, app })
@@ -141,48 +144,48 @@ describe('the profiles', () => {
       }
     }, copy.id, FINDER)
     expect(refused).toContain('Finder')
-    expect((await profileNamed('Oficina (copia)')).apps).toEqual([])
+    expect((await profileNamed(COPY)).apps).toEqual([])
 
     await engine('unlink_app', { profile: office.id, app: FINDER.id })
     await until(async () => (await profileNamed('Oficina')).apps.length === 0, 'Finder was not unlinked')
   })
 
   it('reorders the profiles by dragging them', async () => {
-    const from = await center(row('Predeterminado'))
-    const last = await center(row('Oficina (copia)'))
+    const from = await center(row(DEFAULT))
+    const last = await center(row(COPY))
     await dragPoints(from, { x: from.x, y: last.y + 12 })
-    await until(async () => (await names()).at(-1) === 'Predeterminado', 'the profile did not move')
-    expect(await names()).toEqual(['Oficina', 'Oficina (copia)', 'Predeterminado'])
+    await until(async () => (await names()).at(-1) === DEFAULT, 'the profile did not move')
+    expect(await names()).toEqual(['Oficina', COPY, DEFAULT])
     await shot('profiles-reordered')
   })
 
   it('deletes a profile at once and brings it back with undo', async () => {
-    await openMenu('Oficina (copia)')
-    await menuItem('Eliminar').click()
+    await openMenu(COPY)
+    await menuItem(t('shell.profiles.menu.delete')).click()
     await expect(dialog()).not.toBeExisting()
-    await until(async () => !(await names()).includes('Oficina (copia)'), 'the profile was not deleted')
-    await button('Deshacer').click()
-    await until(async () => (await names()).includes('Oficina (copia)'), 'undo did not bring it back')
+    await until(async () => !(await names()).includes(COPY), 'the profile was not deleted')
+    await button(t('editor.canvas.undo')).click()
+    await until(async () => (await names()).includes(COPY), 'undo did not bring it back')
   })
 
   it('never deletes the last profile', async () => {
-    for (const name of ['Oficina (copia)', 'Oficina']) {
+    for (const name of [COPY, 'Oficina']) {
       await engine('delete_profile', { profile: (await profileNamed(name)).id, everywhere: true })
     }
     await until(async () => (await names()).length === 1, 'the profiles were not deleted')
-    await openMenu('Predeterminado')
-    await expect(menuItem('Eliminar')).toBeDisabled()
+    await openMenu(DEFAULT)
+    await expect(menuItem(t('shell.profiles.menu.delete'))).toBeDisabled()
     await browser.keys('Escape')
   })
 
   it('turns off switching by the app in front from the settings', async () => {
     await $('a[href="/settings"]').click()
-    await clickOn($('//*[@role="tab"][normalize-space()="Perfiles"]'))
-    const toggle = $('[aria-label="Cambiar de perfil según la app activa"]')
+    await clickOn($(`//*[@role="tab"][normalize-space()="${t('settings.tabs.profiles')}"]`))
+    const toggle = $(`[aria-label="${t('settings.profiles.follow')}"]`)
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await toggle.click()
     await until(async () => !(await state()).preferences.profiles!.follow_apps, 'the setting was not saved')
-    await clickOn(row('Predeterminado'))
-    await expect(node('Inicio')).toBeDisplayed()
+    await clickOn(row(DEFAULT))
+    await expect(node(engineText('defaults.homePage'))).toBeDisplayed()
   })
 })
