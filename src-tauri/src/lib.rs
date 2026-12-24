@@ -9,6 +9,7 @@ mod config;
 mod deep_links;
 mod driver;
 mod engine;
+mod exit;
 mod foreground;
 mod hass;
 mod ipc;
@@ -96,16 +97,8 @@ pub fn run() {
         .expect("error while building tauri application");
 
     app.run(|app, event| {
-        if let RunEvent::Exit = event
-            && let Some(engine) = app.try_state::<engine::EngineHandle>()
-        {
-            engine.flush_blocking();
-        }
-        // What changed in the last minutes reaches the other computers before this one is off.
-        if let RunEvent::Exit = event
-            && let Some(cloud) = app.try_state::<cloud::Cloud>()
-        {
-            cloud.flush(std::time::Duration::from_secs(5));
+        if let RunEvent::Exit = event {
+            exit::save(app);
         }
         if let RunEvent::Exit = event
             && let Some(plugins) = app.try_state::<Option<std::sync::Arc<plugins::Plugins>>>()

@@ -4,7 +4,7 @@ use crate::config::DeviceSettings;
 use crate::driver::DeviceInfo;
 use crate::engine::{ProfileSummary, Snapshot};
 use crate::login::Placement;
-use crate::updates::Status;
+use crate::updates::{self, Status};
 
 /// Everything the menu bar shows. The menu is rebuilt only when this changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,7 +53,7 @@ impl Model {
     pub fn new(snapshot: Option<&Snapshot>, placement: &Placement, update: Status) -> Self {
         Self {
             dock: snapshot.map(DockState::from),
-            managed: placement.login_item().is_some(),
+            managed: updates::enabled(placement),
             translocated: matches!(placement, Placement::Translocated),
             update,
         }

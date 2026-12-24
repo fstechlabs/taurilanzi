@@ -496,6 +496,12 @@ export type DialInput = { type: "press" } | { type: "release" } |
 /**  Steps clockwise when positive, counter-clockwise when negative. */
 { type: "turn"; steps: number };
 
+/**  In bytes. The total is unknown when the server does not tell it. */
+export type DownloadProgress = {
+	downloaded: number,
+	total: number | null,
+};
+
 export type ErrorKind = "not_found" | "invalid" | "conflict" | 
 /**  The engine is starting or has stopped. */
 "unavailable" | "failed";
@@ -1299,16 +1305,22 @@ export type Turns = {
 	right?: Action[],
 };
 
-/**  The update the window offers to install, or the one being installed. */
+/**  The update the window offers, or the one on its way. */
 export type UpdateOffer = {
 	version: string,
-	installing: boolean,
 	/**  The release on GitHub, with every change it brings. */
 	notes_url: string,
+	stage: UpdateStage,
 };
 
 /**  The update the window offers, after any change in it; none when there is nothing to offer. */
 export type UpdateOffered = UpdateOffer | null;
+
+export type UpdateStage = 
+/**  Nothing starts until the user asks. `failure` is why the last attempt did not work. */
+{ kind: "available"; failure: string | null } | {
+	kind: "downloading",
+} & DownloadProgress | ({ kind: "installing" }) & { failure?: never };
 
 export type Usage = "cpu" | "memory";
 

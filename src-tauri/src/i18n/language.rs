@@ -116,7 +116,7 @@ macro_rules! tr {
     };
 }
 
-/// Like `tr!`, replacing `{name}` in the text: `trf!("tray.updates.ready", version = v)`.
+/// Like `tr!`, replacing `{name}` in the text: `trf!("tray.updates.available", version = v)`.
 #[macro_export]
 macro_rules! trf {
     ($key:literal $(, $name:ident = $value:expr)* $(,)?) => {

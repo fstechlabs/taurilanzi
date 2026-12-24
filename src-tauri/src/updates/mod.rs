@@ -1,4 +1,9 @@
+mod error;
+mod offer;
 mod reminder;
+mod source;
 mod updater;
 
-pub use updater::{Status, UpdateOffer, Updates, check, install, remind_later, schedule};
+pub use offer::UpdateOffer;
+pub use source::enabled;
+pub use updater::{Status, Updates, check, install, remind_later, schedule};

@@ -1,4 +1,4 @@
-//! The offer to install a downloaded update, shown in a corner of the window.
+//! The offer to download and install an update, shown in a corner of the window.
 
 use tauri::{AppHandle, State};
 
