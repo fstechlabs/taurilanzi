@@ -17,7 +17,7 @@ const ASCENT: f32 = 0.8;
 const CAP_HEIGHT: f32 = 0.72;
 
 /// Sizes in a design are pixels of a key this tall, so they look the same on any key.
-const DESIGN_HEIGHT: f32 = 196.0;
+pub const DESIGN_HEIGHT: f32 = 196.0;
 
 pub fn build(design: &KeyDesign, (width, height): (u32, u32)) -> String {
     let (w, h) = (width as f32, height as f32);

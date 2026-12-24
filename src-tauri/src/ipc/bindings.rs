@@ -13,6 +13,7 @@ pub fn builder() -> tauri_specta::Builder<Wry> {
         .commands(tauri_specta::collect_commands![
             commands::get_state,
             commands::set_key,
+            commands::dress_key,
             commands::clear_key,
             commands::move_key,
             commands::copy_key,

@@ -13,6 +13,7 @@ mod foreground;
 mod hass;
 mod ipc;
 mod login;
+mod looks;
 mod mcp;
 mod monitor;
 mod obs;

@@ -2,7 +2,7 @@
 //! as the editor's, nothing is saved or drawn until all of them went through, and undo takes the
 //! whole lot back at once.
 
-use super::commands::{Change, CommandError};
+use super::commands::{Change, CommandError, KeySlot};
 use super::history::Target;
 use super::pages::NewPage;
 use super::profiles::NewProfile;
@@ -48,7 +48,12 @@ impl Engine {
 
     fn apply_change(&mut self, change: Change) -> Result<(), CommandError> {
         match change {
-            Change::SetKey { page, index, key } => self.set_key(page, index, key),
+            Change::SetKey { page, index, key } => {
+                let key = key
+                    .map(|key| self.dressed(KeySlot { page, index }, key))
+                    .transpose()?;
+                self.set_key(page, index, key)
+            }
             Change::MoveKey { from, to } => self.move_key(from, to),
             Change::CopyKey { from, to } => self.copy_key(from, to),
             Change::CreatePage {
@@ -111,7 +116,6 @@ mod tests {
     use crate::config::{
         Action, Appearance, Config, DeviceSettings, Key, Page, Position, Profile, Store,
     };
-    use crate::engine::commands::KeySlot;
     use crate::engine::handle::Activity;
     use crate::engine::runtime::Links;
     use crate::render::{Background, Color, Renderer};

@@ -374,6 +374,17 @@ impl Engine {
                 let result = self.show_page(id);
                 self.respond(reply, result);
             }
+            Command::DressKey {
+                slot,
+                appearance,
+                before,
+                after,
+                reply,
+            } => {
+                let result =
+                    self.dress_key(slot, appearance, (*before).as_ref(), (*after).as_ref());
+                self.respond(reply, result);
+            }
             Command::EditPage { id, reply } => {
                 self.edit_page(id);
                 self.respond(reply, Ok(()));

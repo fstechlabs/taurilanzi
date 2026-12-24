@@ -13,7 +13,9 @@ use super::transfer::TransferPlan;
 use crate::clients::Clients;
 use crate::cloud::{SyncChanges, SyncExport};
 use crate::config::Integration;
-use crate::config::{AppRef, Appearance, DeviceSettings, Key, KnownPlugin, Position, Preferences};
+use crate::config::{
+    Action, AppRef, Appearance, DeviceSettings, Key, KnownPlugin, Position, Preferences,
+};
 use crate::hass::Hass;
 use crate::obs::Obs;
 
@@ -99,6 +101,25 @@ impl EngineHandle {
             page,
             index,
             key,
+            reply,
+        })
+        .await?
+    }
+
+    /// `appearance` once the action the key at `slot` is goes from `before` to `after`: with the
+    /// title and icon of the new one where the key has none of its own.
+    pub async fn dress_key(
+        &self,
+        slot: KeySlot,
+        appearance: Appearance,
+        before: Option<Action>,
+        after: Option<Action>,
+    ) -> Result<Appearance, CommandError> {
+        self.ask(|reply| Command::DressKey {
+            slot,
+            appearance,
+            before: Box::new(before),
+            after: Box::new(after),
             reply,
         })
         .await?

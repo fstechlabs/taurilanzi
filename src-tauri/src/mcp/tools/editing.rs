@@ -34,7 +34,8 @@ pub struct Point {
 pub enum ChangeInput {
     /// Puts a key in a slot, replacing what was there: `index` is a control of the page's dock
     /// (see the layout of its dock in get_overview). `key` is a `Key` (see get_schema); fields it
-    /// leaves out take their defaults, and a missing `appearance` takes the look of new keys.
+    /// leaves out take their defaults, and a missing `appearance` takes the look of new keys, with
+    /// the title and icon of its action.
     SetKey {
         page: String,
         index: u8,

@@ -83,6 +83,11 @@ with the index of each and the size it is drawn at. The Ulanzi D200, which the e
 - `second_state` is `{ "appearance": …, "actions": [ … ] }`: a second look and list of actions.
 - Fields you leave out take their defaults (empty lists, no second state). A key without
   `appearance` takes the look of new keys (the user's preference), with no layers.
+- An `action` key with no layers gets a title and an icon from its first action: the app's name and
+  icon, the page, the profile, the site, the shortcut… Leave `layers` empty when that is enough, and
+  give your own (all of them: nothing is added to a key that has any) when it is not. Changing the
+  action of a key that still has them replaces them; what the user set stays. Plugin and Home
+  Assistant keys get none, except to talk to Assist or fire an event.
 
 ### Appearance
 
