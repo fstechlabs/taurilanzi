@@ -22,6 +22,8 @@ const appOptions = {
     TAURILANZI_OPENACTION_CATALOG: `http://127.0.0.1:${STORE_PORT}/openaction/catalogue.json`,
     TAURILANZI_GITHUB: `http://127.0.0.1:${STORE_PORT}/github`,
     TAURILANZI_ELGATO_ARCHIVE: `http://127.0.0.1:${STORE_PORT}/archive/catalogue.json`,
+    // Only for the spec that offers an update, whose server run.ts starts before the app.
+    TAURILANZI_UPDATES: process.env.TAURILANZI_E2E_UPDATES ?? '',
     TAURILANZI_CLOUD: `http://127.0.0.1:${CLOUD_PORT}`,
     TAURILANZI_MCP_PORT: String(MCP_PORT),
     // Set it to see the messages of every plugin in its trace log.

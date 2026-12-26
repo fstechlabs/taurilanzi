@@ -12,7 +12,10 @@ pub fn on_menu(app: &AppHandle, id: &str) {
         OPEN => window::show(app),
         QUIT => app.exit(0),
         UPDATES => {
-            if matches!(app.state::<AppState>().updates.status(), Status::Ready(_)) {
+            let status = app.state::<AppState>().updates.status();
+            if matches!(status, Status::Available { .. }) {
+                // The window shows how the download goes.
+                window::show(app);
                 updates::install(app);
             } else {
                 updates::check(app);

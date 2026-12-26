@@ -3,7 +3,7 @@ import { commands, events, type UpdateOffer } from '~/ipc/bindings'
 const offer = ref<UpdateOffer | null>(null)
 let started = false
 
-/** The downloaded update the window offers to install, kept up to date by the engine. */
+/** The update the window offers, or how its download goes, kept up to date by the engine. */
 export function useUpdateOffer() {
   if (!started && import.meta.client) {
     started = true

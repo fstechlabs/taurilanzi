@@ -1702,11 +1702,16 @@
     },
     "update": {
       "title": "Version {version} available",
-      "body": "Installing it restarts the app. Leave it for later and you will be reminded in a week.",
+      "body": "Once downloaded, it installs and the app restarts. Leave it for later and you will be reminded in a week.",
       "changes": "See what changed",
+      "downloading": "Downloading…",
+      "downloaded": "{downloaded} MB",
+      "downloadedOf": "{downloaded} of {total} MB",
       "installing": "Installing and restarting…",
+      "failed": "The app could not be updated",
       "later": "Remind me later",
-      "install": "Install now"
+      "install": "Download and install",
+      "retry": "Try again"
     },
     "profiles": {
       "list": "Profiles",
