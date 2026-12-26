@@ -45,9 +45,9 @@
       "upToDate": "Está al día. Buscar de nuevo…",
       "notConfigured": "Sin servidor de actualizaciones",
       "downloading": "Descargando la versión {version}…",
-      "ready": "Instalar la versión {version} y reiniciar",
+      "available": "Descargar e instalar la versión {version}",
       "installing": "Instalando…",
-      "failed": "No se pudo actualizar. Reintentar…"
+      "checkFailed": "No se pudo buscar actualizaciones. Reintentar…"
     }
   },
   "defaults": {
@@ -427,6 +427,18 @@
   "mcp": {
     "portTaken": "Otro programa está usando el puerto {port}: ciérralo o reinicia la app.",
     "failed": "El servidor MCP no ha podido arrancar: {error}"
+  },
+  "updates": {
+    "connection": "falló la conexión con el servidor de actualizaciones ({reason})",
+    "stalled": "el servidor de actualizaciones ha dejado de responder",
+    "status": "el servidor de actualizaciones respondió con el error {status}",
+    "untrusted": "el paquete descargado no es válido ({reason})",
+    "permission": "la app no tiene permiso para reemplazarse",
+    "notAuthorized": "no se dio permiso para instalarla",
+    "packageRefused": "el sistema no instaló el paquete: no se dio permiso o lo rechazó su gestor de paquetes",
+    "notRestored": "no se pudo volver a poner la app anterior, que ahora está en {path}",
+    "notInstalled": "la descarga está bien, pero solo se actualiza la app instalada",
+    "install": "falló la instalación ({reason})"
   },
   "errors": {
     "invalidKey": "El dock no tiene la tecla {key}.",

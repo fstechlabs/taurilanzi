@@ -20,7 +20,7 @@ in Settings → General (`preferences.language`). Every user-visible text exists
   follows a change of language). `tests/unit/locales.test.ts` checks both languages have the same
   keys.
 - Engine: messages in `src-tauri/locales/es.json` and `en.json`, nested by area like the UI's and
-  built into the binary. `tr!("tray.quit")` gives a text, `trf!("tray.updates.ready", version = v)`
+  built into the binary. `tr!("tray.quit")` gives a text, `trf!("tray.updates.available", version = v)`
   fills its `{placeholders}`; for everything drawn on keys, shown in menus or returned as an error.
   Logs stay in English. Tests in `src/i18n/messages.rs` check both files have the same keys and
   placeholders and that every key in the code exists.
@@ -141,6 +141,8 @@ App environment variables:
   another Mirabox Space, `TAURILANZI_OPENACTION_CATALOG=<url>` another OpenAction Marketplace,
   `TAURILANZI_GITHUB=<url>` another GitHub for its releases (pages and API on one server) and
   `TAURILANZI_ELGATO_ARCHIVE=<url>` another Elgato App Store archive (the e2e tests serve their own).
+- `TAURILANZI_UPDATES=<url>` reads another `latest.json` and checks it on start, only in development
+  builds, to see the offer and the download: they verify the package but never install it.
 - `TAURILANZI_LANGUAGE=es|en` stands in for the system's language.
 - `TAURILANZI_MCP_PORT=<port>` serves the MCP server on another port (3917 in the released app,
   3918 in development builds).
@@ -205,6 +207,11 @@ Commits, versions and releases:
   the Python in its resources (with `src-tauri/entitlements/plugin-runtimes.plist`), which Tauri
   leaves alone and notarization checks, and signs and notarizes the `.dmg`. Builds by hand without
   the certificate stay ad hoc.
+- The app only looks for updates by itself (`latest.json`). The package is downloaded, installed and
+  the app restarted when the user asks, in one go. The updater plugin holds the package in memory
+  while that lasts, and only then: never download one before it is asked for.
+  An rpm is installed by the app itself (`src/updates/rpm.rs`): rpm 6 refuses packages without a
+  GPG signature, and the plugin cannot tell it otherwise.
 - Builds made by hand with `scripts/build-app.ts` are signed with a test key of the computer's own
   (`~/.tauri/taurilanzi-test.key`, created on the first build) and trust it instead of the real
   one, which is how the updater is tried locally. Only release builds look for updates: the

@@ -119,8 +119,10 @@ fn updates_item(model: &Model) -> (String, bool) {
         Status::Downloading(version) => {
             (trf!("tray.updates.downloading", version = version), false)
         }
-        Status::Ready(version) => (trf!("tray.updates.ready", version = version), true),
+        Status::Available { version, .. } => {
+            (trf!("tray.updates.available", version = version), true)
+        }
         Status::Installing(_) => (tr!("tray.updates.installing").into(), false),
-        Status::Failed => (tr!("tray.updates.failed").into(), true),
+        Status::CheckFailed => (tr!("tray.updates.checkFailed").into(), true),
     }
 }

@@ -5,6 +5,7 @@
 import { $, Glob } from 'bun'
 import { join } from 'node:path'
 import { TARGET_DIR } from './build'
+import { serveUpdates } from './fake-updates'
 
 const app = join(import.meta.dir, '..', '..')
 const args = process.argv.slice(2)
@@ -39,11 +40,17 @@ for (const runArgs of runs) {
   if (docks) {
     env.TAURILANZI_E2E_VIRTUAL_DOCKS = docks
   }
+  // The app looks for updates as it starts, so the server has to be there before it.
+  const updates = spec === 'updates.e2e.ts' ? await serveUpdates() : undefined
+  if (updates) {
+    env.TAURILANZI_E2E_UPDATES = updates.url
+  }
   // The README shows the port assistants reach the released app on.
   if (releaseName) {
     env.TAURILANZI_E2E_MCP_PORT = '3917'
   }
   const run = await $`bun x wdio run wdio.conf.ts ${runArgs}`.cwd(import.meta.dir).env(env).nothrow()
+  updates?.stop()
   if (run.exitCode !== 0) {
     failed.push(chosen ? 'the chosen specs' : runArgs[1]!)
   }

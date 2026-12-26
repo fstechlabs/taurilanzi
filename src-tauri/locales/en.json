@@ -45,9 +45,9 @@
       "upToDate": "Up to date. Check again…",
       "notConfigured": "No update server",
       "downloading": "Downloading version {version}…",
-      "ready": "Install version {version} and restart",
+      "available": "Download and install version {version}",
       "installing": "Installing…",
-      "failed": "Update failed. Try again…"
+      "checkFailed": "Could not check for updates. Try again…"
     }
   },
   "defaults": {
@@ -427,6 +427,18 @@
   "mcp": {
     "portTaken": "Port {port} is taken by another program: close it, or restart the app.",
     "failed": "The MCP server could not start: {error}"
+  },
+  "updates": {
+    "connection": "the connection to the update server failed ({reason})",
+    "stalled": "the update server stopped answering",
+    "status": "the update server answered with error {status}",
+    "untrusted": "the downloaded package is not valid ({reason})",
+    "permission": "the app has no permission to replace itself",
+    "notAuthorized": "permission to install it was not given",
+    "packageRefused": "the system did not install the package: permission was not given, or its package manager refused it",
+    "notRestored": "the previous app could not be put back and is now in {path}",
+    "notInstalled": "the download is fine, but only the installed app can update itself",
+    "install": "the installation failed ({reason})"
   },
   "errors": {
     "invalidKey": "The dock has no key {key}.",
