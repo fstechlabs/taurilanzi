@@ -19,6 +19,9 @@ pub enum UpdateError {
     Untrusted(String),
     #[error("{}", tr!("updates.permission"))]
     Permission,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[error("{}", tr!("updates.notAuthorized"))]
+    NotAuthorized,
     #[error("{}", tr!("updates.packageRefused"))]
     PackageRefused,
     #[error("{}", trf!("updates.notRestored", path = .0.display()))]

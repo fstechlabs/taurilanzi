@@ -370,6 +370,7 @@
     "status": "the update server answered with error {status}",
     "untrusted": "the downloaded package is not valid ({reason})",
     "permission": "the app has no permission to replace itself",
+    "notAuthorized": "permission to install it was not given",
     "packageRefused": "the system did not install the package: permission was not given, or its package manager refused it",
     "notRestored": "the previous app could not be put back and is now in {path}",
     "notInstalled": "the download is fine, but only the installed app can update itself",

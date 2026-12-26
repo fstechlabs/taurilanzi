@@ -370,6 +370,7 @@
     "status": "el servidor de actualizaciones respondió con el error {status}",
     "untrusted": "el paquete descargado no es válido ({reason})",
     "permission": "la app no tiene permiso para reemplazarse",
+    "notAuthorized": "no se dio permiso para instalarla",
     "packageRefused": "el sistema no instaló el paquete: no se dio permiso o lo rechazó su gestor de paquetes",
     "notRestored": "no se pudo volver a poner la app anterior, que ahora está en {path}",
     "notInstalled": "la descarga está bien, pero solo se actualiza la app instalada",

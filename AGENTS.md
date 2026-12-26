@@ -210,6 +210,8 @@ Commits, versions and releases:
 - The app only looks for updates by itself (`latest.json`). The package is downloaded, installed and
   the app restarted when the user asks, in one go. The updater plugin holds the package in memory
   while that lasts, and only then: never download one before it is asked for.
+  An rpm is installed by the app itself (`src/updates/rpm.rs`): rpm 6 refuses packages without a
+  GPG signature, and the plugin cannot tell it otherwise.
 - Builds made by hand with `scripts/build-app.ts` are signed with a test key of the computer's own
   (`~/.tauri/taurilanzi-test.key`, created on the first build) and trust it instead of the real
   one, which is how the updater is tried locally. Only release builds look for updates: the

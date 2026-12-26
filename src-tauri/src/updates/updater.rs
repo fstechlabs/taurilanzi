@@ -236,6 +236,10 @@ fn download_and_install(app: &AppHandle, update: &Update) -> Result<(), UpdateEr
         .updates
         .set(Status::Installing(update.version.clone()));
     changed(app);
+    #[cfg(target_os = "linux")]
+    if super::rpm::applies() {
+        return super::rpm::install(&package);
+    }
     // On Windows it does not return: it quits for the installer.
     Ok(update.install(package)?)
 }

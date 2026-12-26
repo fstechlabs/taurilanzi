@@ -1,6 +1,8 @@
 mod error;
 mod offer;
 mod reminder;
+#[cfg(target_os = "linux")]
+mod rpm;
 mod source;
 mod updater;
 
