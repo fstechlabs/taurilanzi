@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
+import { ClipboardPaste, Copy, CopyPlus, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
 
 const props = defineProps<{
   page: string
@@ -18,6 +18,7 @@ const { t } = useI18n()
 const contextMenu = useContextMenu()
 const pages = usePages()
 const keyDrag = useKeyDrag()
+const keyCopy = useKeyCopy()
 const { select } = useWorkspace()
 const duplicate = useDuplicateKey()
 const slot = computed(() => ({ page: props.page, index: props.index }))
@@ -25,15 +26,26 @@ const over = computed(() => keyDrag.isOver(slot.value))
 const lifted = computed(() => keyDrag.isDragging(slot.value))
 const copying = computed(() => lifted.value && keyDrag.isCopying())
 
+function pasteItem() {
+  return {
+    label: t('dock.dial.paste'),
+    icon: ClipboardPaste,
+    disabled: !keyCopy.canPaste(slot.value, 'dial'),
+    run: () => keyCopy.paste(slot.value, 'dial'),
+  }
+}
+
 function menu(event: MouseEvent) {
   contextMenu.open(event, [
     { label: t('dock.dial.configure'), icon: Settings2, run: () => select(props.page, props.index) },
     ...(props.configured
       ? [
-          { label: t('dock.dial.duplicate'), icon: Copy, run: () => duplicate(slot.value, 'dial') },
+          { label: t('dock.dial.copy'), icon: Copy, run: () => keyCopy.copy(slot.value, 'dial') },
+          pasteItem(),
+          { label: t('dock.dial.duplicate'), icon: CopyPlus, run: () => duplicate(slot.value, 'dial') },
           { label: t('dock.dial.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
         ]
-      : []),
+      : [pasteItem()]),
   ])
 }
 

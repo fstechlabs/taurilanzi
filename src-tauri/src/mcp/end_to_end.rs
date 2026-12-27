@@ -341,7 +341,7 @@ fn secrets_in_keys_stay_hidden_and_keep_their_value() {
 }
 
 #[test]
-fn an_assistant_copies_a_key_with_its_secret_and_only_within_its_profile() {
+fn an_assistant_copies_a_key_with_its_secret_also_to_another_profile() {
     let server = Server::start();
     let overview = server.ok("get_overview", json!({}));
     let home = overview["docks"][0]["profiles"][0]["home_page"]
@@ -384,15 +384,11 @@ fn an_assistant_copies_a_key_with_its_secret_and_only_within_its_profile() {
         ] }),
     );
     let games = created["created"]["$games"].as_str().unwrap();
-    let refused = server.tool(
+    server.ok(
         "apply_changes",
         json!({ "changes": [
             { "op": "copy_key", "from_page": home, "from_index": 4, "to_page": games, "to_index": 4 },
         ] }),
-    );
-    assert!(
-        refused.unwrap_err().contains("another profile"),
-        "a key is not copied to another profile"
     );
 }
 

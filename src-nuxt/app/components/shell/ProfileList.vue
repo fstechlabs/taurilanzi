@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { failure } from '~/lib/errors'
-import { AppWindow, ArrowRightLeft, Cloud, CloudOff, Copy, Ellipsis, FileStack, MonitorPlay, Pencil, Pin, Plus, Trash2 } from '@lucide/vue'
+import { AppWindow, ArrowRightLeft, Cloud, CloudOff, Copy, Ellipsis, FileStack, Pencil, Plus, Trash2 } from '@lucide/vue'
 import type { DeepReadonly, Ref } from 'vue'
+import PushpinIcon from '~/components/common/PushpinIcon.vue'
+import PushpinOffIcon from '~/components/common/PushpinOffIcon.vue'
 import type { ContextMenuItem } from '~/composables/useContextMenu'
 import type { ProfileSummary } from '~/types/engine'
 
@@ -10,7 +12,9 @@ type Profile = DeepReadonly<ProfileSummary>
 /** More would crowd the name out of the sidebar; the tooltip lists them all. */
 const MAX_ICONS = 2
 
-const { profiles, active, chosenBy, activate, create, rename, duplicate, remove, setLocal, moveTo } = useProfiles()
+const props = defineProps<{ device: string }>()
+
+const { profiles, active, selected, chosenBy, pinned, open, pin, create, rename, duplicate, remove, setLocal, moveTo } = useProfiles(() => props.device)
 const { snapshot } = useEngine()
 const cloud = useCloud()
 const contextMenu = useContextMenu()
@@ -142,9 +146,9 @@ async function saveName() {
 
 function items(profile: Profile): ContextMenuItem[] {
   return [
-    profile.id === active.value && chosenBy.value
-      ? { label: t('shell.profiles.menu.keep'), icon: Pin, run: () => attempt(() => activate(profile.id), t('shell.profiles.errors.pin')) }
-      : { label: t('shell.profiles.menu.use'), icon: MonitorPlay, disabled: profile.id === active.value, run: () => attempt(() => activate(profile.id), t('shell.profiles.errors.switch')) },
+    profile.id === pinned.value
+      ? { label: t('shell.profiles.menu.letGo'), icon: PushpinOffIcon, run: () => attempt(() => pin(profile.id, false), t('shell.profiles.errors.letGo')) }
+      : { label: t('shell.profiles.menu.keep'), icon: PushpinIcon, run: () => attempt(() => pin(profile.id, true), t('shell.profiles.errors.pin')) },
     { label: t('shell.profiles.menu.rename'), icon: Pencil, separated: true, run: () => { naming.value = { id: profile.id, name: profile.name } } },
     { label: t('shell.profiles.menu.duplicate'), icon: Copy, run: () => attempt(() => duplicate(profile.id), t('shell.profiles.errors.duplicate')) },
     { label: t('shell.profiles.menu.apps'), icon: AppWindow, run: () => { linking.value = profile.id } },
@@ -164,8 +168,8 @@ async function pick(profile: Profile) {
   if (route.path !== '/') {
     await navigateTo('/')
   }
-  if (profile.id !== active.value) {
-    attempt(() => activate(profile.id), t('shell.profiles.errors.switch'))
+  if (profile.id !== selected.value) {
+    attempt(() => open(profile.id), t('shell.profiles.errors.switch'))
   }
 }
 
@@ -213,18 +217,21 @@ function appsTitle(profile: Profile) {
       <div
         class="group flex cursor-default items-center gap-1.5 rounded px-2 py-1 select-none"
         :class="[
-          profile.id === active ? 'bg-neutral-800 text-foreground' : 'text-muted-foreground hover:bg-neutral-800/60 hover:text-foreground',
+          profile.id === selected ? 'bg-neutral-800 text-foreground' : 'text-muted-foreground hover:bg-neutral-800/60 hover:text-foreground',
           sortable.isDragging(index) ? 'bg-neutral-800 text-foreground shadow-lg ring-1 shadow-black/40 ring-sky-500' : '',
         ]"
         :data-profile="profile.name"
-        :aria-current="profile.id === active ? 'true' : undefined"
-        :title="profile.id !== active ? t('shell.profiles.use', { name: profile.name }) : chosenBy ? t('shell.profiles.chosenBy', { app: chosenBy.name }) : undefined"
+        :aria-current="profile.id === selected ? 'true' : undefined"
+        :title="profile.id !== selected ? t('shell.profiles.use', { name: profile.name }) : chosenBy ? t('shell.profiles.chosenBy', { app: chosenBy.name }) : undefined"
         @pointerdown="sortable.press($event, index)"
         @click="sortable.wasDrag() || pick(profile)"
         @contextmenu="menu($event, profile)"
       >
         <FileStack class="size-4 shrink-0" />
         <span class="min-w-0 flex-1 truncate">{{ profile.name }}</span>
+        <span v-if="profile.id === pinned" :title="t('shell.profiles.kept')" :aria-label="t('shell.profiles.kept')" class="shrink-0 text-sky-400" data-profile-pinned>
+          <PushpinIcon class="size-3.5" />
+        </span>
         <span v-if="profile.apps.length" :title="appsTitle(profile)" :aria-label="appsTitle(profile)" class="flex shrink-0 items-center gap-0.5">
           <span
             v-for="app in shownApps(profile)"
@@ -285,11 +292,12 @@ function appsTitle(profile: Profile) {
       </DialogContent>
     </Dialog>
 
-    <LinkedAppsDialog v-if="linking" v-model:open="linkingOpen" :profile-id="linking" />
+    <LinkedAppsDialog v-if="linking" v-model:open="linkingOpen" :device="props.device" :profile-id="linking" />
 
     <TransferProfileDialog
       v-if="transferring"
       v-model:open="transferringOpen"
+      :device="props.device"
       :profile-id="transferring.id"
       :profile-name="transferring.name"
     />

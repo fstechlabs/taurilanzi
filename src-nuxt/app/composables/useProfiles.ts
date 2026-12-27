@@ -5,15 +5,21 @@ import { t } from '~/lib/i18n'
 /** Windows serves custom schemes over http. */
 const IMAGES = import.meta.client && navigator.userAgent.includes('Windows') ? 'http://deck.localhost' : 'deck://localhost'
 
-/** Profiles, the apps linked to them, and switching between them. Edits can be undone. */
-export function useProfiles() {
+/** Profiles of a dock, the one the editor shows by default, the apps linked to them, and switching
+ * between them. Edits can be undone. */
+export function useProfiles(device?: () => string | undefined) {
   const { snapshot } = useEngine()
 
-  const profiles = computed(() => snapshot.value?.profiles ?? [])
-  const active = computed(() => snapshot.value?.active_profile ?? null)
+  const deviceId = computed(() => device?.() ?? snapshot.value?.device_id ?? null)
+  const dock = computed(() => snapshot.value?.devices.find(d => d.id === deviceId.value) ?? null)
+  const profiles = computed(() => dock.value?.profiles ?? [])
+  /** The one on the dock, which the editor shows only if it shows that dock. */
+  const active = computed(() => dock.value?.active_profile ?? null)
+  const selected = computed(() => (deviceId.value === snapshot.value?.device_id ? active.value : null))
   const frontApp = computed(() => snapshot.value?.front_app ?? null)
   /** The app in front that put the active profile on the dock. */
-  const chosenBy = computed(() => (snapshot.value?.automatic_profile ? frontApp.value : null))
+  const chosenBy = computed(() => (dock.value?.automatic_profile ? frontApp.value : null))
+  const pinned = computed(() => dock.value?.pinned_profile ?? null)
   const followApps = computed(() => snapshot.value?.preferences.profiles?.follow_apps ?? true)
 
   function profile(id: string) {
@@ -25,14 +31,30 @@ export function useProfiles() {
     return profiles.value.find(p => p.apps.some(a => a.id === appId))
   }
 
+  /** Puts a profile on its dock. */
   async function activate(id: string) {
     await call(commands.setProfile(id))
   }
 
+  /** Puts a profile on its dock and in the editor. */
+  async function open(id: string) {
+    if (id !== active.value) {
+      await activate(id)
+    }
+    if (deviceId.value && deviceId.value !== snapshot.value?.device_id) {
+      await call(commands.focusDevice(deviceId.value))
+    }
+  }
+
+  /** Keeps a profile on its dock whatever app comes to the front, in place of the one kept. */
+  async function pin(id: string, pinned: boolean) {
+    await call(commands.pinProfile(id, pinned))
+  }
+
   /** New and copied profiles go on the dock, so they can be edited straight away. */
   async function create(name?: string) {
-    const id = await call(commands.createProfile(name?.trim() || null))
-    await activate(id)
+    const id = await call(commands.createProfile(deviceId.value, name?.trim() || null))
+    await open(id)
     return id
   }
 
@@ -42,7 +64,7 @@ export function useProfiles() {
 
   async function duplicate(id: string) {
     const copy = await call(commands.duplicateProfile(id))
-    await activate(copy)
+    await open(copy)
     return copy
   }
 
@@ -105,12 +127,16 @@ export function useProfiles() {
   return {
     profiles,
     active,
+    selected,
     frontApp,
     chosenBy,
+    pinned,
     followApps,
     profile,
     owner,
     activate,
+    open,
+    pin,
     create,
     rename,
     duplicate,

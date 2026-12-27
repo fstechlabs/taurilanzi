@@ -24,7 +24,7 @@ pub enum CommandError {
     UnknownDevice(Uuid),
     #[error("a key only moves to another place of the same dock")]
     OtherDevice,
-    #[error("a key only moves to a key, a dial to a dial and a page button to a page button")]
+    #[error("a key only goes onto a key, a dial onto a dial and a page button onto a page button")]
     OtherControl,
     #[error("a dock that is connected cannot be forgotten")]
     DeviceConnected,
@@ -58,7 +58,11 @@ pub enum CommandError {
     IdTaken(Uuid),
     #[error("there is no key at {0} to copy")]
     EmptyKey(u8),
-    #[error("page {0} belongs to another profile: keys only move or copy within their profile")]
+    #[error("the other dock cannot do what this key does")]
+    UnsupportedThere,
+    #[error(
+        "page {0} belongs to another profile: keys only move within their profile, copy it instead"
+    )]
     OtherProfile(Uuid),
     #[error("no key has the plugin placement {0}")]
     UnknownPlacement(Uuid),
@@ -298,7 +302,7 @@ pub enum Command {
     CopyKey {
         from: KeySlot,
         to: KeySlot,
-        reply: Done,
+        reply: Reply<Result<bool, CommandError>>,
     },
     /// Copies a key to the nearest free place of its page, or to a new page at `new_page` when it
     /// is full; answers where the copy went.
@@ -317,6 +321,8 @@ pub enum Command {
     Undo(Done),
     Redo(Done),
     CreateProfile {
+        /// The focused dock by default.
+        device: Option<Uuid>,
         name: Option<String>,
         reply: Reply<Result<Uuid, CommandError>>,
     },
@@ -362,6 +368,11 @@ pub enum Command {
     ApplySync {
         changes: SyncChanges,
         reply: Reply<Result<SyncExport, CommandError>>,
+    },
+    PinProfile {
+        id: Uuid,
+        pinned: bool,
+        reply: Done,
     },
     SetProfileLocal {
         id: Uuid,
@@ -434,6 +445,7 @@ impl Command {
             self,
             Self::SetKey { .. }
                 | Self::SetProfile { .. }
+                | Self::PinProfile { .. }
                 | Self::CreatePage { .. }
                 | Self::UpdatePage { .. }
                 | Self::DuplicatePage { .. }

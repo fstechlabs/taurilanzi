@@ -124,6 +124,7 @@ impl Assistant {
                             "id": profile.id,
                             "name": profile.name,
                             "active": profile.id == dock.active_profile,
+                            "pinned": Some(profile.id) == dock.pinned_profile,
                             "kept_on_this_computer_only": config.local_profiles.contains(&profile.id),
                             "home_page": profile.home_page,
                             "linked_apps": profile.apps,

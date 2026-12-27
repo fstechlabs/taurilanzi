@@ -26,6 +26,13 @@ pub struct Config {
     /// The profile each dock shows, by dock; on this computer only.
     #[serde(default)]
     pub active_profiles: BTreeMap<Uuid, Uuid>,
+    /// The profile each dock keeps whatever app is in front, by dock; on this computer only.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pinned_profiles: BTreeMap<Uuid, Uuid>,
+    /// The last profile without apps each dock showed, to go back to from those of the apps;
+    /// on this computer only.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub resting_profiles: BTreeMap<Uuid, Uuid>,
     pub profiles: Vec<Profile>,
     /// What each plugin shares between its keys, by plugin id: tokens and addresses included,
     /// so they travel with the configuration like the rest.
@@ -507,6 +514,8 @@ mod tests {
             plugin_settings: Default::default(),
             integrations: Vec::new(),
             local_profiles: Default::default(),
+            pinned_profiles: Default::default(),
+            resting_profiles: Default::default(),
             plugins: Default::default(),
             declined_plugins: Default::default(),
         };

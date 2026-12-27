@@ -9,7 +9,6 @@ use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use super::actions::{check_control, check_key};
-use super::app_profiles::AppProfiles;
 use super::appearance::{self, PageVars};
 use super::commands::{Command, CommandError, Input, KeySlot, Reply};
 use super::docks::Docks;
@@ -67,8 +66,6 @@ pub struct Engine {
     pub(super) screensaver_drawn: Option<(ScreensaverImage, &'static str, Pixmap)>,
     /// Bumped for every copy of the screensaver sent to the dock, so a slow, older one is dropped.
     pub(super) screensaver_uploads: Arc<AtomicU64>,
-    /// Which profile each dock shows as apps come to the front. Runtime state, like the path.
-    pub(super) app_profiles: BTreeMap<Uuid, AppProfiles>,
     pub(super) front_app: Option<AppRef>,
     pub(super) live: Live,
     pub(super) key_widgets: KeyWidgets,
@@ -114,11 +111,6 @@ impl Engine {
         } = links;
         let navigation = store.load_navigation();
         let key_widgets = KeyWidgets::with_counters(store.load_counters());
-        let app_profiles = config
-            .devices
-            .iter()
-            .filter_map(|d| Some((d.id, AppProfiles::new(config.active_profile_of(d.id)?.id))))
-            .collect();
         let focus = config.devices.first().map(|d| d.id).unwrap_or_default();
         let mut config = config;
         let exists: HashSet<Uuid> = config.profiles.iter().map(|p| p.id).collect();
@@ -142,7 +134,6 @@ impl Engine {
             last_prune: None,
             screensaver_drawn: None,
             screensaver_uploads: Arc::new(AtomicU64::new(0)),
-            app_profiles,
             front_app: None,
             live: Live::default(),
             key_widgets,
@@ -422,10 +413,16 @@ impl Engine {
                 let result = self.redo();
                 self.respond(reply, result);
             }
-            Command::CreateProfile { name, reply } => {
-                let result = self.edit(Target::Other, |e| {
-                    e.create_profile(NewProfile::default(), name)
-                });
+            Command::CreateProfile {
+                device,
+                name,
+                reply,
+            } => {
+                let new = NewProfile {
+                    device,
+                    ..NewProfile::default()
+                };
+                let result = self.edit(Target::Other, |e| e.create_profile(new, name));
                 self.respond(reply, result);
             }
             Command::RenameProfile { id, name, reply } => {
@@ -479,6 +476,10 @@ impl Engine {
                 let result = self.apply_sync(changes);
                 self.respond(reply, result);
             }
+            Command::PinProfile { id, pinned, reply } => {
+                let result = self.pin_profile(id, pinned);
+                self.respond(reply, result);
+            }
             Command::SetProfileLocal { id, local, reply } => {
                 let result = self.set_profile_local(id, local);
                 self.respond(reply, result);
@@ -517,6 +518,18 @@ impl Engine {
         }
     }
 
+    fn profile_summaries(&self, device: Uuid) -> Vec<ProfileSummary> {
+        self.config
+            .profiles_of(device)
+            .map(|p| ProfileSummary {
+                id: p.id,
+                name: p.name.clone(),
+                apps: p.apps.clone(),
+                local: self.config.local_profiles.contains(&p.id),
+            })
+            .collect()
+    }
+
     fn snapshot(&self) -> Snapshot {
         let focused = self.focused();
         let profile = self.config.active_profile_of(focused);
@@ -547,7 +560,9 @@ impl Engine {
                             .map(|p| p.id)
                             .unwrap_or_default(),
                         page: self.current_page_id(known.id),
-                        profiles: self.config.profiles_of(known.id).count() as u32,
+                        profiles: self.profile_summaries(known.id),
+                        automatic_profile: self.automatic_profile(known.id),
+                        pinned_profile: self.config.pinned_profiles.get(&known.id).copied(),
                         screen: session.map_or(ScreenMode::Keys, |s| s.screen.mode()),
                         model_notice: self.docks.notices.get(&known.id).cloned(),
                     }
@@ -558,16 +573,7 @@ impl Engine {
             preferences: self.config.preferences.clone(),
             screen: session.map_or(ScreenMode::Keys, |s| s.screen.mode()),
             paused: self.paused,
-            profiles: self
-                .config
-                .profiles_of(focused)
-                .map(|p| ProfileSummary {
-                    id: p.id,
-                    name: p.name.clone(),
-                    apps: p.apps.clone(),
-                    local: self.config.local_profiles.contains(&p.id),
-                })
-                .collect(),
+            profiles: self.profile_summaries(focused),
             active_profile: profile.map(|p| p.id).unwrap_or_default(),
             home_page: profile.map(|p| p.home_page).unwrap_or_default(),
             pages: profile.map(|p| p.pages.clone()).unwrap_or_default(),
@@ -748,7 +754,6 @@ impl Engine {
             .profile(id)
             .ok_or(CommandError::UnknownProfile(id))?
             .device;
-        self.chose_profile(device, id);
         if !self.config.is_active(id) {
             self.config.active_profiles.insert(device, id);
             self.save()?;
@@ -778,6 +783,7 @@ impl Engine {
             self.changed = true;
             return Ok(());
         }
+        self.note_profiles();
         self.store.save(&mut self.config)?;
         self.note_edits();
         self.changed = true;

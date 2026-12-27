@@ -445,7 +445,7 @@
     "noActiveProfile": "No hay ningún perfil activo.",
     "unknownDevice": "Ese dock ya no existe.",
     "otherDevice": "Una tecla solo se puede mover dentro del mismo dock.",
-    "otherControl": "Una tecla solo se puede mover a otra tecla, una rueda a otra rueda y un botón de página a otro botón de página.",
+    "otherControl": "Una tecla solo puede ir en otra tecla, una rueda en otra rueda y un botón de página en otro botón de página.",
     "deviceConnected": "No se puede olvidar un dock mientras está conectado: desconéctalo primero.",
     "lastDevice": "No se puede olvidar el único dock que conoce la app.",
     "unknownProfile": "Ese perfil ya no existe.",
@@ -467,6 +467,7 @@
     "starting": "La app todavía está arrancando.",
     "notFound": "No se ha encontrado.",
     "emptyKey": "No hay ninguna tecla en ese sitio para copiar.",
-    "otherProfile": "Las teclas solo se mueven o se copian entre páginas del mismo perfil."
+    "otherProfile": "Las teclas solo se mueven entre páginas del mismo perfil. Cópiala en su lugar.",
+    "unsupportedThere": "El otro dock no puede hacer lo que hace esto."
   }
 }

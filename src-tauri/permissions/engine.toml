@@ -30,6 +30,7 @@ permissions = [
   "allow-try-screensaver",
   "allow-set-paused",
   "allow-set-profile",
+  "allow-pin-profile",
   "allow-fonts",
   "allow-put-asset",
   "allow-press-key",

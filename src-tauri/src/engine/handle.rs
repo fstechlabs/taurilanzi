@@ -286,7 +286,7 @@ impl EngineHandle {
             .await?
     }
 
-    pub async fn copy_key(&self, from: KeySlot, to: KeySlot) -> Result<(), CommandError> {
+    pub async fn copy_key(&self, from: KeySlot, to: KeySlot) -> Result<bool, CommandError> {
         self.ask(|reply| Command::CopyKey { from, to, reply })
             .await?
     }
@@ -327,9 +327,17 @@ impl EngineHandle {
         self.ask(Command::Redo).await?
     }
 
-    pub async fn create_profile(&self, name: Option<String>) -> Result<Uuid, CommandError> {
-        self.ask(|reply| Command::CreateProfile { name, reply })
-            .await?
+    pub async fn create_profile(
+        &self,
+        device: Option<Uuid>,
+        name: Option<String>,
+    ) -> Result<Uuid, CommandError> {
+        self.ask(|reply| Command::CreateProfile {
+            device,
+            name,
+            reply,
+        })
+        .await?
     }
 
     pub async fn rename_profile(&self, id: Uuid, name: String) -> Result<(), CommandError> {
@@ -368,6 +376,11 @@ impl EngineHandle {
             reply,
         })
         .await?
+    }
+
+    pub async fn pin_profile(&self, id: Uuid, pinned: bool) -> Result<(), CommandError> {
+        self.ask(|reply| Command::PinProfile { id, pinned, reply })
+            .await?
     }
 
     pub async fn set_profile_local(&self, id: Uuid, local: bool) -> Result<(), CommandError> {

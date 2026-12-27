@@ -15,7 +15,6 @@ const ISSUES = 'https://github.com/fstechlabs/taurilanzi/issues'
 
 const { snapshot, models, modelOf } = useEngine()
 const contextMenu = useContextMenu()
-const route = useRoute()
 const { t } = useI18n()
 
 const devices = computed(() => snapshot.value?.devices ?? [])
@@ -35,14 +34,19 @@ async function attempt(work: () => Promise<unknown>, message: string) {
   }
 }
 
-async function focus(device: DeviceSummary) {
-  if (route.path !== '/') {
-    await navigateTo('/')
-  }
-  if (device.id !== snapshot.value?.device_id) {
-    attempt(() => call(commands.focusDevice(device.id)), t('shell.docks.errors.focus'))
-  }
+/** Docks whose profiles show. Opening one leaves the editor on the dock it was. */
+const expanded = useLocalStorage<string[]>('docks-expanded', [])
+
+function toggle(id: string) {
+  expanded.value = expanded.value.includes(id) ? expanded.value.filter(d => d !== id) : [...expanded.value, id]
 }
+
+// The dock the editor goes to shows its profiles; the user can close them afterwards.
+watch(() => snapshot.value?.device_id, (id) => {
+  if (id && !expanded.value.includes(id)) {
+    toggle(id)
+  }
+}, { immediate: true })
 
 /** Connected docks of a model nobody has tried on the real hardware yet warn about it. */
 function untested(device: DeviceSummary) {
@@ -121,10 +125,11 @@ const forgettingOpen = computed({
         class="group flex cursor-default items-center gap-1.5 rounded px-2 py-1 select-none"
         :class="device.id === snapshot?.device_id ? 'text-foreground' : 'text-muted-foreground hover:bg-neutral-800/60 hover:text-foreground'"
         :aria-current="device.id === snapshot?.device_id ? 'true' : undefined"
-        @click="focus(device)"
+        :aria-expanded="expanded.includes(device.id)"
+        @click="toggle(device.id)"
         @contextmenu="contextMenu.open($event, items(device))"
       >
-        <ChevronDown v-if="device.id === snapshot?.device_id" class="size-3.5 shrink-0" />
+        <ChevronDown v-if="expanded.includes(device.id)" class="size-3.5 shrink-0" />
         <ChevronRight v-else class="size-3.5 shrink-0" />
         <MonitorSmartphone class="size-4 shrink-0" />
         <span class="min-w-0 flex-1 truncate" :title="device.name">{{ device.name }}</span>
@@ -143,7 +148,7 @@ const forgettingOpen = computed({
           <Ellipsis class="size-3.5" />
         </button>
       </div>
-      <div v-if="device.id === snapshot?.device_id" class="ml-4 border-l border-neutral-800 pl-2">
+      <div v-if="expanded.includes(device.id)" class="ml-4 border-l border-neutral-800 pl-2">
         <div
           v-if="untested(device)"
           class="my-1 mr-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200"
@@ -162,7 +167,7 @@ const forgettingOpen = computed({
             </div>
           </div>
         </div>
-        <ProfileList />
+        <ProfileList :device="device.id" />
       </div>
     </div>
     <p v-if="error" class="px-2 py-1 text-xs text-destructive">

@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use super::commands::{CommandError, KeySlot, PageChanges};
 use super::runtime::Engine;
+use super::transfer::{actions_mut, keep_switches_to};
 use crate::config::{Action, Key, Page, Position, back_key};
 use crate::driver::DeviceModel;
 
@@ -178,29 +179,47 @@ impl Engine {
         Ok(())
     }
 
-    /// The copy replaces whatever is at the destination and is a key of its own: its plugin
-    /// placements get new ids, so the plugin tells it apart from the original.
-    pub(super) fn copy_key(&mut self, from: KeySlot, to: KeySlot) -> Result<(), CommandError> {
-        let device = self
-            .config
-            .device_of_page(from.page)
-            .ok_or(CommandError::UnknownPage(from.page))?;
-        self.check_index(device, from.index)?;
+    /// The copy replaces whatever is at the destination, in any profile of any dock, and is a key
+    /// of its own: its plugin placements get new ids, so the plugin tells it apart from the
+    /// original. Answers whether it lost actions that lead to pages or profiles out of its reach.
+    pub(super) fn copy_key(&mut self, from: KeySlot, to: KeySlot) -> Result<bool, CommandError> {
+        let source = self.owner(from.page)?;
+        let target = self.owner(to.page)?;
+        let (source_device, device) = (source.device, target.device);
+        self.check_index(source_device, from.index)?;
         self.check_index(device, to.index)?;
         if from == to {
-            return Ok(());
+            return Ok(false);
         }
-        self.check_same_kind(device, from.index, to.index)?;
-        self.check_same_profile(from.page, to.page)?;
-        let mut copy = self
-            .owner(from.page)?
+        let original = source
             .page(from.page)
             .and_then(|p| p.keys.get(&from.index))
-            .cloned()
             .ok_or(CommandError::EmptyKey(from.index))?;
+        if source_device == device {
+            self.check_same_kind(device, from.index, to.index)?;
+        } else if let (Some(source_model), Some(model)) =
+            (self.model_of(source_device), self.model_of(device))
+        {
+            if !source_model.same_kind_on(from.index, model, to.index) {
+                return Err(CommandError::OtherControl);
+            }
+            if !self.key_runs_on(original, model, to.index) {
+                return Err(CommandError::UnsupportedThere);
+            }
+        }
+        let mut copy = original.clone();
+        let before = actions_mut(&mut copy).count();
+        copy.actions.retain(|action| match action {
+            Action::OpenPage { page, .. } => *page != to.page && target.page(*page).is_some(),
+            _ => true,
+        });
+        keep_switches_to(&mut copy, |profile| {
+            self.config.profiles_of(device).any(|p| p.id == profile)
+        });
+        let left_out = actions_mut(&mut copy).count() < before;
         Self::renew_plugin_ids(std::iter::once(&mut copy));
-        drop_link_to(&mut copy, to.page);
-        self.set_key(to.page, to.index, Some(copy))
+        self.set_key(to.page, to.index, Some(copy))?;
+        Ok(left_out)
     }
 
     /// Copies a key to the free slot of its page nearest to it, of its own shape. When there is
@@ -263,7 +282,7 @@ impl Engine {
         }
     }
 
-    /// Keys move and copy only between pages of one profile.
+    /// Keys move only between pages of one profile.
     fn check_same_profile(&self, from: Uuid, to: Uuid) -> Result<(), CommandError> {
         let profile = self.owner(from)?;
         if profile.page(to).is_some() {

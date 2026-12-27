@@ -197,9 +197,6 @@ impl Engine {
                 {
                     keep_switches_to(key, |target| target != profile);
                 }
-                if let Some(app_profiles) = self.app_profiles.get_mut(&source) {
-                    app_profiles.retain(|p| p != profile);
-                }
                 if self.config.active_profiles.get(&source) == Some(&profile) {
                     self.config.active_profiles.remove(&source);
                 }
@@ -244,7 +241,6 @@ impl Engine {
         self.config.devices.retain(|d| d.id != device);
         self.config.profiles.retain(|p| p.device != device);
         self.config.active_profiles.remove(&device);
-        self.app_profiles.remove(&device);
         let exists: Vec<Uuid> = self.config.profiles.iter().map(|p| p.id).collect();
         self.config.local_profiles.retain(|id| exists.contains(id));
         if self.focus == device {
@@ -391,6 +387,36 @@ mod tests {
         setup.engine.undo().unwrap();
         assert_eq!(names_on(&setup.engine, FIRST_DOCK), ["Mesa", "Trabajo"]);
         assert_eq!(names_on(&setup.engine, other), ["Sala"]);
+    }
+
+    #[test]
+    fn a_key_copies_to_a_dock_of_another_model_only_onto_its_kind_and_without_its_switches() {
+        use crate::engine::KeySlot;
+
+        let other = Uuid::new_v4();
+        let mut mesa = profile("Mesa", FIRST_DOCK);
+        let sala = profile("Sala", other);
+        let (from, to) = (mesa.home_page, sala.home_page);
+        mesa.pages[0].keys.insert(
+            1,
+            key(vec![
+                Action::Delay { ms: 100 },
+                Action::SwitchProfile { profile: mesa.id },
+            ]),
+        );
+        let d200x = crate::config::KnownDevice {
+            model: "ulanzi.d200x".into(),
+            ..known_d200(other)
+        };
+        let mut setup = engine(vec![d200x], vec![mesa, sala]);
+        let at = |page, index| KeySlot { page, index };
+        assert!(matches!(
+            setup.engine.copy_key(at(from, 1), at(to, 17)),
+            Err(CommandError::OtherControl)
+        ));
+        assert!(setup.engine.copy_key(at(from, 1), at(to, 2)).unwrap());
+        let there = setup.engine.config.page_owner(to).unwrap();
+        assert_eq!(there.pages[0].keys[&2].actions, [Action::Delay { ms: 100 }]);
     }
 
     #[test]

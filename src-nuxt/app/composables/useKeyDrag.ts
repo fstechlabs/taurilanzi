@@ -29,8 +29,6 @@ interface Drag {
 }
 
 const drag = shallowRef<Drag | null>(null)
-/** A copy dropped on a configured control, waiting for the user to accept replacing it. */
-const replacing = shallowRef<{ type: Dragged['type'], from: KeyRef, to: KeyRef } | null>(null)
 let pending: { from: KeyRef, what: Dragged, x: number, y: number } | null = null
 /** A drag ends with a click on the key it started from; that click must not select it. */
 let swallowClick = false
@@ -68,8 +66,8 @@ function slotAt(x: number, y: number, type: Dragged['type']): KeyRef | null {
 /** Moving keys, dials and page buttons by dragging them onto another place of any page on the
  * canvas, or copying them there with Shift held. */
 export function useKeyDrag() {
-  const { snapshot } = useEngine()
   const { show } = useToasts()
+  const { copyOnto, moved } = useKeyCopy()
   const { select } = useWorkspace()
 
   function press(event: PointerEvent, from: KeyRef, what: Dragged | null) {
@@ -119,36 +117,18 @@ export function useKeyDrag() {
     }
     // A cancelled pointer says nothing of the keys; the last thing seen of them stands.
     const copy = event?.type === 'pointerup' ? copying(event) : done.copy
-    if (copy && snapshot.value?.pages.find(p => p.id === to.page)?.keys[to.index]) {
-      replacing.value = { type: done.what.type, from: done.from, to }
+    if (copy) {
+      await copyOnto(done.what.type, done.from, to)
       return
     }
-    await drop(done.what.type, copy, done.from, to)
-  }
-
-  /** The copy is what the user goes on with, so it is the key selected. */
-  async function drop(type: Dragged['type'], copy: boolean, from: KeyRef, to: KeyRef) {
     try {
-      await call(copy ? commands.copyKey(from, to) : commands.moveKey(from, to))
-      if (copy) {
-        select(to.page, to.index)
-      }
+      await call(commands.moveKey(done.from, to))
+      moved(done.from, to)
+      select(to.page, to.index)
     }
     catch (err) {
-      show(t(`dock.${type}.errors.${copy ? 'copy' : 'move'}`), reasonOf(err))
+      show(t(`dock.${done.what.type}.errors.move`), reasonOf(err))
     }
-  }
-
-  async function confirmReplace() {
-    const pending = replacing.value
-    replacing.value = null
-    if (pending) {
-      await drop(pending.type, true, pending.from, pending.to)
-    }
-  }
-
-  function cancelReplace() {
-    replacing.value = null
   }
 
   /** True once for the click that follows a drag. */
@@ -172,5 +152,5 @@ export function useKeyDrag() {
     return Boolean(drag.value?.copy)
   }
 
-  return { drag, replacing, press, move, release, consumeClick, isOver, isDragging, isCopying, confirmReplace, cancelReplace }
+  return { drag, press, move, release, consumeClick, isOver, isDragging, isCopying }
 }

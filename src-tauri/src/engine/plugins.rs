@@ -1384,6 +1384,8 @@ mod tests {
             plugin_settings: Default::default(),
             integrations: Vec::new(),
             local_profiles: Default::default(),
+            pinned_profiles: Default::default(),
+            resting_profiles: Default::default(),
             plugins: Default::default(),
             declined_plugins: Default::default(),
         };

@@ -13,11 +13,16 @@ use crate::foreground::{self, AppDetection};
 
 type Result<T> = std::result::Result<T, IpcError>;
 
-/// A profile with an empty home page; without a name it is called "Perfil N".
+/// A profile with an empty home page, on the focused dock unless told another; without a name it
+/// is called "Perfil N".
 #[tauri::command]
 #[specta::specta]
-pub async fn create_profile(engine: State<'_, EngineHandle>, name: Option<String>) -> Result<Uuid> {
-    Ok(engine.create_profile(name).await?)
+pub async fn create_profile(
+    engine: State<'_, EngineHandle>,
+    device: Option<Uuid>,
+    name: Option<String>,
+) -> Result<Uuid> {
+    Ok(engine.create_profile(device, name).await?)
 }
 
 #[tauri::command]
@@ -51,6 +56,18 @@ pub async fn delete_profile(
         cloud.leave_out(profile, &profile_name(&engine, profile).await?)?;
     }
     Ok(engine.delete_profile(profile).await?)
+}
+
+/// Puts a profile on its dock and keeps it there whatever app comes to the front, in place of the
+/// one kept before; or lets the dock follow the apps again.
+#[tauri::command]
+#[specta::specta]
+pub async fn pin_profile(
+    engine: State<'_, EngineHandle>,
+    profile: Uuid,
+    pinned: bool,
+) -> Result<()> {
+    Ok(engine.pin_profile(profile, pinned).await?)
 }
 
 /// Keeps a profile on this computer only, or syncs it again. Kept here, the cloud and the other

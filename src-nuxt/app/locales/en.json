@@ -1064,14 +1064,20 @@
     }
   },
   "dock": {
+    "copy": {
+      "leftOutTitle": "Copied without some actions",
+      "leftOut": "They open pages of another profile, or switch to profiles this dock does not have."
+    },
     "key": {
       "label": "Key {n}",
       "empty": "Empty",
+      "copy": "Copy key",
+      "paste": "Paste key",
       "duplicate": "Duplicate key",
       "remove": "Delete key",
       "unsupported": "This dock cannot do what this key does",
       "replaceTitle": "Replace the key?",
-      "replaceBody": "The key you dropped it on will be deleted to put the copy in its place.",
+      "replaceBody": "The key there now will be deleted to put the copy in its place.",
       "replace": "Replace",
       "errors": {
         "copy": "Could not copy the key",
@@ -1082,10 +1088,12 @@
     "dial": {
       "label": "Dial {n}",
       "configure": "Set up the dial",
+      "copy": "Copy dial",
+      "paste": "Paste dial",
       "duplicate": "Duplicate dial",
       "remove": "Empty the dial",
       "replaceTitle": "Replace the dial?",
-      "replaceBody": "The dial you dropped it on will lose what it does now and take the copy.",
+      "replaceBody": "The dial there will lose what it does now and take the copy.",
       "errors": {
         "copy": "Could not copy the dial",
         "move": "Could not move the dial",
@@ -1098,10 +1106,12 @@
       "previous": "Previous page",
       "next": "Next page",
       "configure": "Set up the button",
+      "copy": "Copy button",
+      "paste": "Paste button",
       "duplicate": "Duplicate button",
       "remove": "Empty the button",
       "replaceTitle": "Replace the button?",
-      "replaceBody": "The button you dropped it on will lose what it does now and take the copy.",
+      "replaceBody": "The button there will lose what it does now and take the copy.",
       "errors": {
         "copy": "Could not copy the button",
         "move": "Could not move the button",
@@ -1622,7 +1632,7 @@
     },
     "profiles": {
       "follow": "Switch profile with the active app",
-      "followHint": "When an app linked to a profile comes to the front, the dock switches to that profile. Leaving it goes back to the one you had chosen.",
+      "followHint": "When an app linked to a profile comes to the front, the dock switches to that profile. With an app that has none, it goes back to the last one you used without linked apps. To make one stay, choose “Keep this profile” in its menu.",
       "linkedApps": "Linked apps",
       "linkedAppsHint": "Each app can be linked to a single profile. They can also be edited from each profile's menu (right click or ⋯ in the sidebar).",
       "noApps": "No apps",
@@ -1725,11 +1735,12 @@
       "create": "Create",
       "use": "Use {name}",
       "chosenBy": "Chosen when {app} came to the front",
+      "kept": "Stays on the dock when you switch apps",
       "linkedApps": "Linked apps: {apps}",
       "options": "Options for {name}",
       "menu": {
         "keep": "Keep this profile",
-        "use": "Use this profile",
+        "letGo": "Stop keeping it",
         "rename": "Rename",
         "duplicate": "Duplicate",
         "apps": "Linked apps…",
@@ -1741,7 +1752,8 @@
       "errors": {
         "rename": "The profile could not be renamed.",
         "create": "The profile could not be created.",
-        "pin": "The profile could not be pinned.",
+        "pin": "The profile could not be kept.",
+        "letGo": "The profile could not be let go.",
         "switch": "Could not switch profiles.",
         "duplicate": "The profile could not be duplicated.",
         "delete": "The profile could not be deleted.",
@@ -1806,7 +1818,6 @@
       "report": "Open an issue",
       "understood": "Got it",
       "errors": {
-        "focus": "That dock could not be shown",
         "rename": "The dock could not be renamed",
         "forget": "The dock could not be forgotten",
         "model": "The model of the dock could not be changed"

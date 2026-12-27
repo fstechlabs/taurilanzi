@@ -6,9 +6,9 @@ import { APP_FILES } from '~/lib/os'
 import type { AppDetection, AppRef } from '~/types/engine'
 
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ profileId: string }>()
+const props = defineProps<{ /** The focused dock by default. */ device?: string, profileId: string }>()
 
-const { profile, owner, frontApp, followApps, link, unlink, appAt, runningApps, appDetection, setUpAppDetection } = useProfiles()
+const { profile, owner, frontApp, followApps, link, unlink, appAt, runningApps, appDetection, setUpAppDetection } = useProfiles(() => props.device)
 const { t } = useI18n()
 
 const current = computed(() => profile(props.profileId))

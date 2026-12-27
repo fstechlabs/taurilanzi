@@ -55,6 +55,7 @@ const COVERAGE: &[(&str, Cover)] = &[
     ("try_screensaver", Tools(&["preview_screensaver"])),
     ("set_paused", Tools(&["pause_dock"])),
     ("set_profile", Tools(&["switch_profile"])),
+    ("pin_profile", Tools(&["pin_profile"])),
     ("fonts", Tools(&["list_fonts"])),
     ("press_key", Tools(&["press_key"])),
     ("undo", Tools(&["undo"])),

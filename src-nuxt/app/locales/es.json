@@ -1064,14 +1064,20 @@
     }
   },
   "dock": {
+    "copy": {
+      "leftOutTitle": "Se ha copiado sin algunas acciones",
+      "leftOut": "Abren páginas de otro perfil o cambian a perfiles que este dock no tiene."
+    },
     "key": {
       "label": "Tecla {n}",
       "empty": "Vacía",
+      "copy": "Copiar tecla",
+      "paste": "Pegar tecla",
       "duplicate": "Duplicar tecla",
       "remove": "Eliminar tecla",
       "unsupported": "Este dock no puede hacer lo que hace esta tecla",
       "replaceTitle": "¿Sustituir la tecla?",
-      "replaceBody": "La tecla sobre la que la sueltas se eliminará para poner la copia en su lugar.",
+      "replaceBody": "La tecla que hay ahora se eliminará para poner la copia en su lugar.",
       "replace": "Sustituir",
       "errors": {
         "copy": "No se pudo copiar la tecla",
@@ -1082,6 +1088,8 @@
     "dial": {
       "label": "Rueda {n}",
       "configure": "Configurar la rueda",
+      "copy": "Copiar la rueda",
+      "paste": "Pegar la rueda",
       "duplicate": "Duplicar la rueda",
       "remove": "Vaciar la rueda",
       "replaceTitle": "¿Sustituir la rueda?",
@@ -1098,6 +1106,8 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "configure": "Configurar el botón",
+      "copy": "Copiar el botón",
+      "paste": "Pegar el botón",
       "duplicate": "Duplicar el botón",
       "remove": "Vaciar el botón",
       "replaceTitle": "¿Sustituir el botón?",
@@ -1622,7 +1632,7 @@
     },
     "profiles": {
       "follow": "Cambiar de perfil según la app activa",
-      "followHint": "Cuando pasa al frente una app vinculada a un perfil, el dock cambia a ese perfil. Al salir de ella vuelve al que tenías elegido.",
+      "followHint": "Cuando pasa al frente una app vinculada a un perfil, el dock cambia a ese perfil. Al pasar a una app sin perfil vuelve al último que usaste sin apps vinculadas. Para que uno se quede siempre, elige «Mantener este perfil» en su menú.",
       "linkedApps": "Apps vinculadas",
       "linkedAppsHint": "Cada app puede estar vinculada a un solo perfil. También se editan desde el menú de cada perfil (clic derecho o ⋯ en la barra lateral).",
       "noApps": "Ninguna app",
@@ -1725,11 +1735,12 @@
       "create": "Crear",
       "use": "Usar {name}",
       "chosenBy": "Elegido al pasar {app} al frente",
+      "kept": "Se mantiene en el dock aunque cambies de app",
       "linkedApps": "Apps vinculadas: {apps}",
       "options": "Opciones de {name}",
       "menu": {
         "keep": "Mantener este perfil",
-        "use": "Usar este perfil",
+        "letGo": "Dejar de mantener",
         "rename": "Renombrar",
         "duplicate": "Duplicar",
         "apps": "Apps vinculadas…",
@@ -1741,7 +1752,8 @@
       "errors": {
         "rename": "No se pudo renombrar el perfil.",
         "create": "No se pudo crear el perfil.",
-        "pin": "No se pudo fijar el perfil.",
+        "pin": "No se pudo mantener el perfil.",
+        "letGo": "No se pudo dejar de mantener el perfil.",
         "switch": "No se pudo cambiar de perfil.",
         "duplicate": "No se pudo duplicar el perfil.",
         "delete": "No se pudo eliminar el perfil.",
@@ -1806,7 +1818,6 @@
       "report": "Abrir una issue",
       "understood": "Entendido",
       "errors": {
-        "focus": "No se ha podido mostrar ese dock",
         "rename": "No se ha podido renombrar el dock",
         "forget": "No se ha podido olvidar el dock",
         "model": "No se ha podido cambiar el modelo del dock"

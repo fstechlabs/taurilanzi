@@ -49,6 +49,15 @@ async function settle() {
   await browser.pause(500)
 }
 
+/** ⌘ or Ctrl and a letter, wherever the focus is. */
+async function shortcut(key: string) {
+  await browser.execute((key: string) => {
+    const mac = navigator.userAgent.includes('Mac')
+    const target = document.activeElement ?? document.body
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }))
+  }, key)
+}
+
 describe('the canvas', () => {
   let home: string
   let homeName: string
@@ -217,6 +226,7 @@ describe('the canvas', () => {
     let keys = pageById(await state(), created).keys
     expect(Object.keys(keys)).toEqual(['6'])
     expect(keys[6]?.actions).toEqual([{ type: 'back' }])
+    await expect($(`//*[contains(normalize-space(), "${keyTitle(7, OBS)}")]`)).toBeDisplayed()
 
     await drag(handle(homeName, free), node(OBS))
     await expect(line()).toBeExisting()
@@ -349,5 +359,48 @@ describe('the canvas', () => {
     await browser.waitUntil(async () => (await keys())[4]?.actions[0]?.type === 'back', { timeoutMsg: 'the key was not replaced' })
     now = await keys()
     expect(now[4]).toEqual(now[0])
+  })
+  it('pastes a copied key on other pages and profiles, from the menu and with the keyboard', async () => {
+    const page = await engine<string>('create_page', { name: 'E2E Pegar', position: { x: 0, y: 1800 } })
+    await button(t('editor.canvas.fitAll')).click()
+    await settle()
+    const paste = menuItem(t('dock.key.paste'))
+    const back = pageById(await state(), page).keys[0]
+
+    await clickOn(keyButton('E2E Pegar', 5), { button: 'right' })
+    await expect(paste).toBeDisabled()
+    await browser.keys(Key.Escape)
+    await clickOn(keyButton('E2E Pegar', 0), { button: 'right' })
+    await menuItem(t('dock.key.copy')).click()
+    await clickOn(keyButton('E2E Pegar', 5), { button: 'right' })
+    await paste.click()
+    await browser.waitUntil(async () => Boolean(pageById(await state(), page).keys[5]), { timeoutMsg: 'the key was not pasted' })
+    expect(pageById(await state(), page).keys[5]).toEqual(back)
+
+    await clickOn(keyButton('E2E Pegar', 5))
+    await shortcut('c')
+    await clickOn(keyButton('E2E Pegar', 7))
+    await shortcut('v')
+    await browser.waitUntil(async () => Boolean(pageById(await state(), page).keys[7]), { timeoutMsg: 'the shortcut did not paste' })
+
+    await clickOn(keyButton('E2E Pegar', 0))
+    await shortcut('v')
+    await expect($('[data-replace-key]')).toBeDisplayed()
+    await button(t('editor.canvas.cancel')).click()
+    await $('[data-replace-key]').waitForExist({ reverse: true })
+
+    const first = (await state()).active_profile
+    const profile = await engine<string>('create_profile', { name: 'E2E Destino' })
+    await engine('set_profile', { profile })
+    await browser.waitUntil(async () => (await state()).active_profile === profile)
+    const target = homePage(await state())
+    await browser.pause(1500)
+    await clickOn(keyButton(target.name, 2), { button: 'right' })
+    await paste.click()
+    await browser.waitUntil(async () => Boolean(homePage(await state()).keys[2]), { timeoutMsg: 'the key was not pasted in the other profile' })
+    expect(homePage(await state()).keys[2]).toEqual(back)
+
+    await engine('set_profile', { profile: first })
+    await engine('delete_profile', { profile, everywhere: true })
   })
 })
