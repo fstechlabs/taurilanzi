@@ -2,9 +2,9 @@
 // version pinned in node-runtime.json, from nodejs.org, checked against its SHA-256.
 // Usage: bun scripts/fetch-node.ts [--target darwin-arm64], targets as `${process.platform}-${process.arch}`
 import { $ } from 'bun'
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { download } from './download'
 import runtime from './node-runtime.json'
 
 const app = join(import.meta.dir, '..')
@@ -27,17 +27,7 @@ if (existsSync(join(destination, binary)) && existsSync(stampFile) && readFileSy
 
 const url = `https://nodejs.org/dist/v${runtime.version}/${archive.file}`
 console.log(`Downloading Node ${runtime.version} for ${target}…`)
-const response = await fetch(url)
-if (!response.ok) {
-  console.error(`Could not download ${url}: ${response.status}`)
-  process.exit(1)
-}
-const bytes = Buffer.from(await response.arrayBuffer())
-const digest = createHash('sha256').update(bytes).digest('hex')
-if (digest !== archive.sha256) {
-  console.error(`${archive.file} does not match its checksum: got ${digest}`)
-  process.exit(1)
-}
+const bytes = await download(url, archive.sha256)
 
 // Next to the destination, not in the system's temporary folder: a rename cannot cross file
 // systems, and on some machines (GitHub's Ubuntu runners) that folder is one of its own.
