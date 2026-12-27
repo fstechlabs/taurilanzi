@@ -26,9 +26,10 @@ D200, D200H and D200X. The D200 and the D200X are driven in `driver/ulanzi/` (fa
 `docs/devices/ulanzi.md`).
 
 - Framing: report ID `0x00` + 1024 bytes; `7C 7C`, 2-byte command (big-endian), 4-byte length
-  (little-endian). Pages go as a ZIP with a JSON manifest and PNGs; a padding entry first keeps
-  continuation reports from starting with `0x00` or `0x7C`. Device info reply `0x0303` (JSON with
-  `SerialNumber`, `DeviceType`, `Dversion`, `HardwareVersion`).
+  (little-endian). Pages go as a ZIP with a JSON manifest and PNGs. Other projects pad it so
+  that no continuation report starts with `0x00` or `0x7C`: not needed when every write carries the
+  report ID. Device info reply `0x0303` (JSON with `SerialNumber`, `DeviceType`, `Dversion`,
+  `HardwareVersion`).
 - D200: 13 keys of 196 px, wide window 452×196 (index 13). [H, our own driver]
 - D200X: 14 screens (13 is the wide window), page buttons on inputs 15 and 16, dials on 17–19.
   A dial input has payload byte 2 = `0x02`; byte 3 is 0 release, 1 press, 2 left, 3 right, and
