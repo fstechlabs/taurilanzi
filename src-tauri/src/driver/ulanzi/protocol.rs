@@ -21,6 +21,10 @@ pub enum Command {
 
 /// Builds the HID reports for one message, each prefixed with report ID 0.
 ///
+/// Without that prefix hidapi takes a leading 0x00 of the data for the report ID and drops it,
+/// which corrupts the upload. Other projects describe this as a firmware bug and pad their ZIPs
+/// to avoid 0x00 and 0x7C at the start of a report; with the prefix the dock takes any byte.
+///
 /// Mirrors Ulanzi Studio: header + payload + two zero bytes, zero-padded up to the next
 /// multiple of 1024, adding a full zero report when the size is already a multiple.
 pub fn encode(command: Command, payload: &[u8]) -> Vec<[u8; REPORT_SIZE + 1]> {
@@ -140,6 +144,18 @@ mod tests {
                 .iter()
                 .all(|r| r.len() == REPORT_SIZE + 1 && r[0] == 0)
         );
+    }
+
+    #[test]
+    fn reports_starting_with_zero_or_the_magic_keep_every_byte() {
+        for byte in [0x00, 0x7c] {
+            let payload = vec![byte; 3000];
+            let reports = encode(Command::FullPage, &payload);
+            assert!(reports.iter().all(|r| r[0] == 0));
+            assert!(reports[1..].iter().all(|r| r[1] == byte));
+            let joined: Vec<u8> = reports.iter().flat_map(|r| r[1..].to_vec()).collect();
+            assert_eq!(&joined[HEADER_SIZE..HEADER_SIZE + payload.len()], payload);
+        }
     }
 
     #[test]

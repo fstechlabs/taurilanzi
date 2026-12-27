@@ -5,13 +5,7 @@ use serde_json::{Map, Value, json};
 use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
-use super::protocol::{HEADER_SIZE, REPORT_SIZE};
 use super::{COLUMNS, KEY_COUNT, WIDE_KEY};
-
-const FORBIDDEN_BOUNDARY_BYTES: [u8; 2] = [0x00, 0x7c];
-const MAX_PADDING: usize = 4096;
-/// Each character moves both copies of the name, in the entry and in the directory at the end.
-const MAX_NAME_PADDING: usize = 200;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
@@ -19,8 +13,6 @@ pub enum ArchiveError {
     Zip(#[from] zip::result::ZipError),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
-    #[error("no padding makes the archive safe to stream")]
-    Unsafe,
 }
 
 /// Which keys an archive covers.
@@ -64,51 +56,23 @@ pub fn build(
     }
     let manifest = serde_json::to_vec(&Value::Object(manifest)).expect("manifest serializes");
 
-    for padding in 0..MAX_PADDING {
-        let zip = write_zip(&files, &manifest, padding)?;
-        if is_stream_safe(&zip) {
-            return Ok(zip);
-        }
-    }
-    Err(ArchiveError::Unsafe)
+    write_zip(&files, &manifest)
 }
 
-/// The screensaver ZIP: a single PNG of the whole panel, as the firmware expects. With no room
-/// for a padding entry, the length of the file name shifts the bytes instead.
+/// The screensaver ZIP: a single PNG of the whole panel, as the firmware expects.
 pub fn screensaver(png: &[u8]) -> Result<Vec<u8>, ArchiveError> {
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    for padding in 0..MAX_NAME_PADDING {
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-        zip.start_file(format!("screensaver{}.png", "_".repeat(padding)), deflated)?;
-        zip.write_all(png)?;
-        let zip = zip.finish()?.into_inner();
-        if is_stream_safe(&zip) {
-            return Ok(zip);
-        }
-    }
-    Err(ArchiveError::Unsafe)
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("screensaver.png", deflated)?;
+    zip.write_all(png)?;
+    Ok(zip.finish()?.into_inner())
 }
 
-/// The firmware parses the ZIP while it streams and silently drops keys when a
-/// continuation report starts with 0x00 or 0x7C.
-pub fn is_stream_safe(zip: &[u8]) -> bool {
-    (REPORT_SIZE..HEADER_SIZE + zip.len())
-        .step_by(REPORT_SIZE)
-        .all(|offset| !FORBIDDEN_BOUNDARY_BYTES.contains(&zip[offset - HEADER_SIZE]))
-}
-
-fn write_zip(
-    files: &[(String, &[u8])],
-    manifest: &[u8],
-    padding: usize,
-) -> Result<Vec<u8>, ArchiveError> {
+fn write_zip(files: &[(String, &[u8])], manifest: &[u8]) -> Result<Vec<u8>, ArchiveError> {
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
 
-    // Leading padding shifts every later entry until no report boundary hits a forbidden byte.
-    zip.start_file("pad.txt", stored)?;
-    zip.write_all(&vec![b'p'; padding])?;
     zip.add_directory("Images/", stored)?;
     for (name, data) in files {
         zip.start_file(name.as_str(), deflated)?;
@@ -153,14 +117,9 @@ mod tests {
     }
 
     #[test]
-    fn the_screensaver_is_one_safe_entry() {
-        for seed in 0..20 {
-            let zip = screensaver(&noisy_png(seed, 40_000)).unwrap();
-            assert!(is_stream_safe(&zip));
-            let entries = read_entries(&zip);
-            assert_eq!(entries.len(), 1);
-            assert!(entries[0].starts_with("screensaver") && entries[0].ends_with(".png"));
-        }
+    fn the_screensaver_is_one_entry() {
+        let zip = screensaver(&noisy_png(1, 40_000)).unwrap();
+        assert_eq!(read_entries(&zip), ["screensaver.png"]);
     }
 
     #[test]
@@ -193,37 +152,9 @@ mod tests {
     }
 
     #[test]
-    fn padding_comes_first_and_throwaway_last() {
+    fn the_throwaway_comes_last() {
         let images = BTreeMap::from([(3, noisy_png(4, 500))]);
         let entries = read_entries(&build(&images, Scope::Partial, 1).unwrap());
-        assert_eq!(entries.first().unwrap(), "pad.txt");
         assert_eq!(entries.last().unwrap(), "end.txt");
-    }
-
-    #[test]
-    fn archives_are_always_safe_to_stream() {
-        for seed in 0..40u8 {
-            let images: BTreeMap<u8, Vec<u8>> = (0..KEY_COUNT)
-                .map(|i| {
-                    (
-                        i,
-                        noisy_png(
-                            seed.wrapping_add(i),
-                            700 + seed as usize * 97 + i as usize * 13,
-                        ),
-                    )
-                })
-                .collect();
-            let zip = build(&images, Scope::Full, seed as u64).unwrap();
-            assert!(is_stream_safe(&zip), "seed {seed}");
-        }
-    }
-
-    #[test]
-    fn detects_forbidden_byte_on_a_boundary() {
-        let mut zip = vec![1u8; 3000];
-        assert!(is_stream_safe(&zip));
-        zip[REPORT_SIZE - HEADER_SIZE] = 0x7c;
-        assert!(!is_stream_safe(&zip));
     }
 }

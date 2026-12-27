@@ -371,8 +371,9 @@ Commits, versions and releases:
 What is easiest to forget:
 
 - Every HID write carries the report ID `0x00` first (1025 bytes).
-- No continuation report may start with `0x00` or `0x7C`: the firmware silently drops keys. The
-  ZIP carries a padding entry first, adjusted until it holds.
+- That report ID is what lets the ZIP carry any byte: without it hidapi drops a `0x00` at the
+  start of a report and the upload is corrupted. Other projects take that for a firmware bug and
+  pad their ZIPs to avoid `0x00` and `0x7C` there; never add that padding.
 - Screen of 1220×708: keys of 196 with gaps of 60. The wide key (`3_2`, index 13) is 452×196 and
   the firmware stretches whatever it gets to that size; it only shows without its own clock in
   background mode (`0x0006` with `2|0|0|00:00:00|0`).
