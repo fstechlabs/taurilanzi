@@ -49,6 +49,14 @@ export function controlOf(model: DeviceModel | null, index: number) {
   return model?.controls.find(c => c.index === index) ?? null
 }
 
+const CONTROL_TYPES = { key: 'key', dial: 'dial', page_button: 'pageButton' } as const
+
+/** What the control on `index` is, as the texts of the editor name it. */
+export function controlTypeOf(model: DeviceModel | null, index: number) {
+  const kind = controlOf(model, index)?.kind.type
+  return kind ? CONTROL_TYPES[kind] : null
+}
+
 /** A knob without a screen that turns and is pressed. */
 export function isDial(model: DeviceModel | null, index: number) {
   return controlOf(model, index)?.kind.type === 'dial'

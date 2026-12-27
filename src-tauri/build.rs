@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "try_screensaver",
     "set_paused",
     "set_profile",
+    "pin_profile",
     "fonts",
     "put_asset",
     "press_key",

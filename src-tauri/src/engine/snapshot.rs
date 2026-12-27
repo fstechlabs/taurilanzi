@@ -76,7 +76,11 @@ pub struct DeviceSummary {
     pub active_profile: Uuid,
     /// The page it shows, or would show once connected.
     pub page: Uuid,
-    pub profiles: u32,
+    pub profiles: Vec<ProfileSummary>,
+    /// The app in front put its active profile there.
+    pub automatic_profile: bool,
+    /// The profile it keeps whatever app is in front.
+    pub pinned_profile: Option<Uuid>,
     pub screen: ScreenMode,
     /// What the user is to be told about its model.
     pub model_notice: Option<super::docks::ModelNotice>,

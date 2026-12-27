@@ -11,7 +11,10 @@ import '@vue-flow/controls/dist/style.css'
 import { events } from '~/ipc/bindings'
 import { REDO_SHORTCUT, UNDO_SHORTCUT } from '~/lib/actions/keys'
 import { ARROW_DIRECTIONS } from '~/lib/key-grid'
+import { controlTypeOf } from '~/lib/dock'
+import { os } from '~/lib/os'
 import { nextPagePosition } from '~/lib/page-placement'
+import type { KeyRef } from '~/composables/useWorkspace'
 import type { PageNodeData } from '~/types/canvas'
 
 const FLOW = 'mesa'
@@ -19,13 +22,18 @@ const FLOW = 'mesa'
 const ASSISTANT_PAGES_MS = 2000
 /** Time for new pages to be measured before fitting the view to them. */
 const MEASURE_MS = 100
+/** How far the canvas goes on a change of profile, and how long it takes to go and to come back. */
+const FAR_ZOOM = 0.05
+const LEAVE_MS = 280
+const ARRIVE_MS = 480
 
-const { snapshot, refresh } = useEngine()
+const { snapshot, refresh, model } = useEngine()
 const { pages, current, focusRequest, selection, selectedLink, clear, moveSelection } = useWorkspace()
 const actions = usePages()
 const colors = useLinkColors()
 const { fitView, findNode, screenToFlowCoordinate } = useVueFlow(FLOW)
 const contextMenu = useContextMenu()
+const keyCopy = useKeyCopy()
 const history = useHistory()
 const { t } = useI18n()
 
@@ -33,7 +41,11 @@ const canvas = useTemplateRef<HTMLDivElement>('canvas')
 const error = ref<string | null>(null)
 const renaming = ref<{ id: string, name: string } | null>(null)
 
-const nodes = computed<Node<PageNodeData>[]>(() => pages.value.map(page => ({
+/** The pages of the profile being left, on the canvas until it is far away. */
+const leaving = shallowRef<typeof pages.value | null>(null)
+const shownPages = computed(() => leaving.value ?? pages.value)
+
+const nodes = computed<Node<PageNodeData>[]>(() => shownPages.value.map(page => ({
   id: page.id,
   type: 'page',
   position: { x: page.position.x, y: page.position.y },
@@ -41,7 +53,7 @@ const nodes = computed<Node<PageNodeData>[]>(() => pages.value.map(page => ({
   data: { page, home: page.id === snapshot.value?.home_page, onDock: page.id === current.value },
 })))
 
-const edges = computed<Edge[]>(() => pages.value.flatMap(page =>
+const edges = computed<Edge[]>(() => shownPages.value.flatMap(page =>
   Object.entries(page.keys).flatMap(([index, key]) => key.actions
     .filter(a => a.type === 'open_page')
     .map((a) => {
@@ -110,11 +122,15 @@ function moved(event: NodeDragEvent) {
   }
 }
 
-/** Fitting has to wait until the new page has been measured. */
-let fitAfterAdd = false
+function fitAll() {
+  fitView({ padding: 0.2, duration: 300 })
+}
+
+/** Fitting has to wait until the new pages have been measured. */
+let fitPending = false
 
 async function addPage() {
-  fitAfterAdd = true
+  fitPending = true
   await attempt(() => actions.create(nextPagePosition(pages.value)).then(refresh), t('editor.canvas.errors.create'))
 }
 
@@ -123,10 +139,40 @@ function initialized() {
     focusPage(focusPending)
     focusPending = null
   }
-  if (fitAfterAdd) {
-    fitAfterAdd = false
-    fitView({ padding: 0.2, duration: 300 })
+  if (arriving) {
+    arriving = false
+    arrive()
   }
+  if (fitPending) {
+    fitPending = false
+    fitAll()
+  }
+}
+
+/** A change of profile zooms far out of its pages and back in on all those of the other. */
+let arriving = false
+let leaveTimer: ReturnType<typeof setTimeout> | undefined
+watch([() => snapshot.value?.active_profile, pages] as const, ([profile, now], [before, old]) => {
+  if (!before || profile === before || leaving.value || now === old) {
+    return
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    fitPending = true
+    return
+  }
+  leaving.value = old
+  fitView({ minZoom: FAR_ZOOM, maxZoom: FAR_ZOOM, duration: LEAVE_MS, ease: t => t ** 3 })
+  // Not the end of the animation, which never comes if the user moves the canvas meanwhile.
+  leaveTimer = setTimeout(() => {
+    arriving = true
+    leaving.value = null
+  }, LEAVE_MS)
+})
+onBeforeUnmount(() => clearTimeout(leaveTimer))
+
+function arrive() {
+  fitView({ minZoom: FAR_ZOOM, maxZoom: FAR_ZOOM })
+  fitView({ padding: 0.2, duration: ARRIVE_MS, ease: t => 1 - (1 - t) ** 3 })
 }
 
 /** Pages an assistant adds appear wherever it put them, maybe off view: the canvas shows them. */
@@ -142,7 +188,7 @@ onMounted(async () => {
   stopListening = await events.assistantEdited.listen(() => {
     if (added && Date.now() - added.at < ASSISTANT_PAGES_MS) {
       added = null
-      setTimeout(() => fitView({ padding: 0.2, duration: 300 }), MEASURE_MS)
+      setTimeout(fitAll, MEASURE_MS)
     }
   })
 })
@@ -174,8 +220,9 @@ function pointerdown(event: PointerEvent) {
   pointerOnCanvas = event.target instanceof Node && Boolean(canvas.value?.contains(event.target))
 }
 
+/** Whether a key pressed is for the canvas; Ctrl and ⌘ are for the caller to check. */
 function forCanvas(event: KeyboardEvent) {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) {
+  if (event.altKey || event.shiftKey || event.isComposing || event.defaultPrevented) {
     return false
   }
   const target = event.target
@@ -201,8 +248,30 @@ async function removeSelectedKey() {
   await actions.removeKey(target.page, target.index)
 }
 
+/** ⌘C and ⌘V, or Ctrl on Windows and Linux. Selected text keeps the system's copy. */
+function copyOrPaste(event: KeyboardEvent, slot: KeyRef) {
+  const onlyModifier = os === 'macos' ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+  const type = controlTypeOf(model.value, slot.index)
+  if (!onlyModifier || event.repeat || !type) {
+    return
+  }
+  const pressed = event.key.toLowerCase()
+  if (pressed === 'c' && !window.getSelection()?.toString()) {
+    event.preventDefault()
+    keyCopy.copy(slot, type)
+  }
+  else if (pressed === 'v') {
+    event.preventDefault()
+    keyCopy.paste(slot, type)
+  }
+}
+
 function keydown(event: KeyboardEvent) {
   if (!selection.value || !forCanvas(event)) {
+    return
+  }
+  if (event.ctrlKey || event.metaKey) {
+    copyOrPaste(event, selection.value)
     return
   }
   const direction = ARROW_DIRECTIONS[event.key]
@@ -285,7 +354,7 @@ watch(focusRequest, (request) => {
         <Button size="sm" @click="addPage">
           <Plus /> {{ t('editor.canvas.newPage') }}
         </Button>
-        <Button variant="outline" size="sm" @click="fitView({ padding: 0.2, duration: 300 })">
+        <Button variant="outline" size="sm" @click="fitAll">
           <Maximize /> {{ t('editor.canvas.fitAll') }}
         </Button>
         <div class="flex items-center">

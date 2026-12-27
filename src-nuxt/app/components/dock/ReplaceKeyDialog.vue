@@ -2,7 +2,7 @@
 import type { Dragged } from '~/composables/useKeyDrag'
 
 const { t } = useI18n()
-const { replacing, confirmReplace, cancelReplace } = useKeyDrag()
+const { replacing, confirmReplace, cancelReplace } = useKeyCopy()
 
 /** Kept while the dialog closes, so its texts do not change on the way out. */
 const type = ref<Dragged['type']>('key')

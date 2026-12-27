@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use log::warn;
 use uuid::Uuid;
 
-use super::app_profiles::AppProfiles;
 use super::commands::CommandError;
 use super::runtime::Engine;
 use super::transfer::keep_switches_to;
@@ -116,10 +115,6 @@ impl Engine {
         {
             keep_switches_to(key, |target| target != id);
         }
-        let exists = profile_ids(&self.config.profiles);
-        for app_profiles in self.app_profiles.values_mut() {
-            app_profiles.retain(|p| exists.contains(&p));
-        }
         if on_dock {
             let place = siblings.iter().position(|p| *p == id).unwrap_or(0);
             let neighbour = siblings
@@ -127,14 +122,9 @@ impl Engine {
                 .filter(|p| **p != id)
                 .nth(place.min(siblings.len() - 2))
                 .copied();
-            let next = self
-                .app_profiles
-                .get(&device)
-                .and_then(AppProfiles::manual)
-                .or(neighbour);
+            let next = self.last_resting(device).or(neighbour);
             if let Some(next) = next {
                 self.config.active_profiles.insert(device, next);
-                self.app_profiles_of(device).chosen(next);
             }
         }
         self.save()?;
@@ -204,63 +194,111 @@ impl Engine {
         self.save()
     }
 
-    /// Another app came to the front: each dock shows the profile it has for it. Switching for
-    /// it is not an edit, so undo leaves it alone; the profile on each dock is saved, as with any
-    /// other switch, so it comes back after a restart.
+    /// Another app came to the front: each dock shows the profile it has for it, or leaves that
+    /// of the app before for the last one without apps it showed. Switching for it is not an
+    /// edit, so undo leaves it alone; the profile on each dock is saved, as with any other switch,
+    /// so it comes back after a restart.
     pub(super) fn on_front_app(&mut self, app: AppRef) {
         if self.front_app.as_ref() != Some(&app) {
             self.front_app = Some(app.clone());
             self.changed = true;
         }
+        if !self.config.preferences.profiles.follow_apps {
+            return;
+        }
+        // Before leaving them, for docks whose profile was not saved since it was put there.
+        self.note_profiles();
         let devices: Vec<Uuid> = self.config.devices.iter().map(|d| d.id).collect();
         for device in devices {
-            let Some(active) = self.config.active_profile_of(device).map(|p| p.id) else {
+            let Some(next) = self.profile_for(device, &app) else {
                 continue;
             };
-            if !self.config.preferences.profiles.follow_apps {
-                self.app_profiles_of(device).chosen(active);
-                continue;
+            log::info!("{} came to the front, switching profile", app.name);
+            self.config.active_profiles.insert(device, next);
+            if let Err(err) = self.save() {
+                warn!("could not save the profile on the dock: {err}");
             }
-            let linked = self
-                .config
-                .profiles_of(device)
-                .find(|p| p.apps.iter().any(|a| a.id == app.id))
-                .map(|p| p.id);
-            let was_automatic = self.app_profiles_of(device).is_automatic(active);
-            match self.app_profiles_of(device).front_changed(linked, active) {
-                Some(next) if self.config.profiles_of(device).any(|p| p.id == next) => {
-                    log::info!("{} came to the front, switching profile", app.name);
-                    self.config.active_profiles.insert(device, next);
-                    if let Err(err) = self.save() {
-                        warn!("could not save the profile on the dock: {err}");
-                    }
-                    self.show_current_page(device);
-                }
-                _ => {
-                    if was_automatic != self.app_profiles_of(device).is_automatic(active) {
-                        self.changed = true;
-                    }
-                }
-            }
+            self.show_current_page(device);
         }
     }
 
-    /// The user picked a profile for a dock, which also stops following the app in front there
-    /// until another one with a profile comes up.
-    pub(super) fn chose_profile(&mut self, device: Uuid, id: Uuid) {
-        let active = self.config.active_profile_of(device).map(|p| p.id);
-        if active.is_some_and(|active| self.app_profiles_of(device).is_automatic(active)) {
-            self.changed = true;
+    /// The profile a dock changes to with `app` in front, if it has to change.
+    fn profile_for(&self, device: Uuid, app: &AppRef) -> Option<Uuid> {
+        if self.config.pinned_profiles.contains_key(&device) {
+            return None;
         }
-        self.app_profiles_of(device).chosen(id);
+        let active = self.config.active_profile_of(device)?;
+        let linked = self
+            .config
+            .profiles_of(device)
+            .find(|p| p.apps.iter().any(|a| a.id == app.id))
+            .map(|p| p.id);
+        let next = match linked {
+            Some(linked) => linked,
+            None if active.apps.is_empty() => return None,
+            // With an app on every profile, the first one stands in for the one to rest on.
+            None => self
+                .last_resting(device)
+                .or_else(|| {
+                    self.config
+                        .profiles_of(device)
+                        .find(|p| p.apps.is_empty())
+                        .map(|p| p.id)
+                })
+                .or_else(|| self.config.profiles_of(device).next().map(|p| p.id))?,
+        };
+        (next != active.id).then_some(next)
+    }
+
+    /// The last profile without apps a dock showed, if it still is one.
+    fn last_resting(&self, device: Uuid) -> Option<Uuid> {
+        let id = *self.config.resting_profiles.get(&device)?;
+        self.config
+            .profiles_of(device)
+            .find(|p| p.id == id && p.apps.is_empty())
+            .map(|p| p.id)
+    }
+
+    /// Remembers the profile without apps each dock shows, and forgets the pin of those that no
+    /// longer show the profile they kept: choosing another lets go of it.
+    pub(super) fn note_profiles(&mut self) {
+        for (device, active) in self.active_profiles() {
+            if self
+                .config
+                .profile(active)
+                .is_some_and(|p| p.apps.is_empty())
+            {
+                self.config.resting_profiles.insert(device, active);
+            }
+        }
+        let active = self.active_profiles();
+        self.config
+            .pinned_profiles
+            .retain(|device, pinned| active.get(device) == Some(pinned));
+        self.config
+            .resting_profiles
+            .retain(|device, _| active.contains_key(device));
+    }
+
+    /// Puts a profile on its dock and keeps it there whatever app comes to the front, or lets the
+    /// dock follow the apps again. Each dock keeps one at most.
+    pub(super) fn pin_profile(&mut self, id: Uuid, pinned: bool) -> Result<(), CommandError> {
+        let device = self
+            .config
+            .profile(id)
+            .ok_or(CommandError::UnknownProfile(id))?
+            .device;
+        if pinned {
+            self.set_profile(id)?;
+            self.config.pinned_profiles.insert(device, id);
+        } else if self.config.pinned_profiles.get(&device) == Some(&id) {
+            self.config.pinned_profiles.remove(&device);
+        }
+        self.save()
     }
 
     /// Undo and redo can bring back or take away whole profiles.
     pub(super) fn profiles_restored(&mut self, before: &BTreeMap<Uuid, Uuid>) {
-        let exists = profile_ids(&self.config.profiles);
-        for app_profiles in self.app_profiles.values_mut() {
-            app_profiles.retain(|p| exists.contains(&p));
-        }
         let devices: Vec<Uuid> = self.config.devices.iter().map(|d| d.id).collect();
         for device in devices {
             let Some(active) = self.config.active_profile_of(device).map(|p| p.id) else {
@@ -268,7 +306,6 @@ impl Engine {
             };
             if before.get(&device) != Some(&active) {
                 self.config.active_profiles.insert(device, active);
-                self.app_profiles_of(device).chosen(active);
             }
         }
     }
@@ -282,31 +319,15 @@ impl Engine {
             .collect()
     }
 
-    /// Whether the profile on a dock is there because of the app in front.
+    /// Whether the profile on a dock is that of the app in front.
     pub(super) fn automatic_profile(&self, device: Uuid) -> bool {
-        let Some(active) = self.config.active_profile_of(device) else {
-            return false;
-        };
         self.config.preferences.profiles.follow_apps
+            && !self.config.pinned_profiles.contains_key(&device)
             && self
-                .app_profiles
-                .get(&device)
-                .is_some_and(|a| a.is_automatic(active.id))
-            && self
-                .front_app
-                .as_ref()
-                .is_some_and(|app| active.apps.iter().any(|a| a.id == app.id))
-    }
-
-    fn app_profiles_of(&mut self, device: Uuid) -> &mut AppProfiles {
-        let active = self
-            .config
-            .active_profile_of(device)
-            .map(|p| p.id)
-            .unwrap_or_default();
-        self.app_profiles
-            .entry(device)
-            .or_insert_with(|| AppProfiles::new(active))
+                .config
+                .active_profile_of(device)
+                .zip(self.front_app.as_ref())
+                .is_some_and(|(active, app)| active.apps.iter().any(|a| a.id == app.id))
     }
 
     fn profile_index(&self, id: Uuid) -> Result<usize, CommandError> {
@@ -340,10 +361,6 @@ pub struct NewProfile {
     pub id: Option<Uuid>,
     pub home: Option<Uuid>,
     pub device: Option<Uuid>,
-}
-
-fn profile_ids(profiles: &[Profile]) -> Vec<Uuid> {
-    profiles.iter().map(|p| p.id).collect()
 }
 
 pub(super) fn clean_name(name: &str) -> String {
@@ -436,6 +453,8 @@ mod tests {
             plugin_settings: Default::default(),
             integrations: Vec::new(),
             local_profiles: Default::default(),
+            pinned_profiles: Default::default(),
+            resting_profiles: Default::default(),
             plugins: Default::default(),
             declined_plugins: Default::default(),
         };
@@ -750,25 +769,118 @@ mod tests {
         assert!(!engine.automatic_profile(crate::config::FIRST_DOCK));
     }
 
+    fn on_dock(engine: &Engine) -> Uuid {
+        engine
+            .config
+            .active_profile_of(crate::config::FIRST_DOCK)
+            .unwrap()
+            .id
+    }
+
     #[test]
-    fn a_profile_chosen_by_hand_stays_when_the_app_goes() {
-        let (manual, mut linked) = (profile("A"), profile("B"));
+    fn a_profile_of_an_app_chosen_by_hand_or_kept_from_before_a_restart_still_goes_back() {
+        let (first, resting, mut linked) = (profile("A"), profile("B"), profile("C"));
         linked.apps.push(app("com.figma.Desktop"));
-        let b = linked.id;
-        let mut setup = engine(vec![manual, linked]);
+        let (b, c) = (resting.id, linked.id);
+        let mut setup = engine(vec![first, resting, linked]);
         let engine = &mut setup.engine;
-        engine.on_front_app(app("com.figma.Desktop"));
         engine.set_profile(b).unwrap();
-        assert!(!engine.automatic_profile(crate::config::FIRST_DOCK));
+        engine.on_front_app(app("com.figma.Desktop"));
+        engine.set_profile(c).unwrap();
+        let saved = engine.store.load().unwrap().unwrap();
+        assert_eq!(saved.resting_profiles[&crate::config::FIRST_DOCK], b);
         engine.on_front_app(app("com.apple.Safari"));
-        assert_eq!(
+        assert_eq!(on_dock(engine), b);
+    }
+
+    #[test]
+    fn with_none_to_remember_it_goes_to_the_first_profile_without_apps() {
+        let (mut chat, mut linked) = (profile("A"), profile("B"));
+        let (first, second) = (profile("C"), profile("D"));
+        chat.apps.push(app("com.tinyspeck.slackmacgap"));
+        linked.apps.push(app("com.figma.Desktop"));
+        let (b, c) = (linked.id, first.id);
+        let mut setup = engine(vec![chat, linked, first, second]);
+        let engine = &mut setup.engine;
+        engine.set_profile(b).unwrap();
+        assert!(engine.config.resting_profiles.is_empty());
+        engine.on_front_app(app("com.apple.Safari"));
+        assert_eq!(on_dock(engine), c);
+    }
+
+    #[test]
+    fn each_dock_goes_back_to_its_own_profile_also_after_a_restart() {
+        use crate::config::FIRST_DOCK;
+        use crate::engine::test_engine;
+
+        let other = Uuid::new_v4();
+        let on = |name: &str, device: Uuid, linked: bool| {
+            let mut profile = test_engine::profile(name, device);
+            if linked {
+                profile.apps.push(app("com.figma.Desktop"));
+            }
+            profile
+        };
+        let profiles = vec![
+            on("A", FIRST_DOCK, false),
+            on("B", FIRST_DOCK, false),
+            on("C", FIRST_DOCK, true),
+            on("D", other, false),
+            on("E", other, false),
+            on("F", other, false),
+            on("G", other, true),
+        ];
+        let id: Vec<Uuid> = profiles.iter().map(|p| p.id).collect();
+        let docks = || vec![test_engine::known_d200(other)];
+        let shown =
+            |engine: &Engine| [FIRST_DOCK, other].map(|dock| engine.active_profiles()[&dock]);
+
+        let mut before = test_engine::engine(docks(), profiles.clone());
+        before.engine.set_profile(id[1]).unwrap();
+        before.engine.set_profile(id[5]).unwrap();
+        before.engine.on_front_app(app("com.figma.Desktop"));
+        assert_eq!(shown(&before.engine), [id[2], id[6]]);
+        let saved = before.engine.store.load().unwrap().unwrap();
+
+        let mut after = test_engine::engine(docks(), profiles);
+        after.engine.config = saved;
+        after.engine.on_front_app(app("com.apple.Safari"));
+        assert_eq!(shown(&after.engine), [id[1], id[5]]);
+    }
+
+    #[test]
+    fn a_pinned_profile_stays_whatever_the_app_until_another_is_chosen() {
+        let (first, second, mut linked) = (profile("A"), profile("B"), profile("C"));
+        linked.apps.push(app("com.figma.Desktop"));
+        let (a, b, c) = (first.id, second.id, linked.id);
+        let mut setup = engine(vec![first, second, linked]);
+        let engine = &mut setup.engine;
+        let pinned = |engine: &Engine| {
             engine
                 .config
-                .active_profile_of(crate::config::FIRST_DOCK)
-                .unwrap()
-                .id,
-            b
-        );
+                .pinned_profiles
+                .get(&crate::config::FIRST_DOCK)
+                .copied()
+        };
+
+        engine.pin_profile(c, true).unwrap();
+        engine.on_front_app(app("com.apple.Safari"));
+        assert_eq!(on_dock(engine), c);
+
+        engine.pin_profile(b, true).unwrap();
+        assert_eq!(pinned(engine), Some(b), "one at most");
+        engine.on_front_app(app("com.figma.Desktop"));
+        assert_eq!(on_dock(engine), b);
+
+        engine.set_profile(a).unwrap();
+        assert_eq!(pinned(engine), None);
+        engine.on_front_app(app("com.figma.Desktop"));
+        assert_eq!(on_dock(engine), c);
+
+        engine.pin_profile(c, true).unwrap();
+        engine.pin_profile(c, false).unwrap();
+        engine.on_front_app(app("com.apple.Safari"));
+        assert_eq!(on_dock(engine), a);
     }
 
     #[test]

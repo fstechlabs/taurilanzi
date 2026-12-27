@@ -1,5 +1,4 @@
 mod actions;
-mod app_profiles;
 mod appearance;
 mod batch;
 mod commands;

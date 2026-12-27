@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, Replace, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
+import { ClipboardPaste, Copy, CopyPlus, Replace, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
 import type { DeepReadonly } from 'vue'
 import { draftFromKey } from '~/composables/useKeyEditor'
 import { keyRadius } from '~/lib/dock'
@@ -24,6 +24,7 @@ const emit = defineEmits<{ select: [index: number] }>()
 
 const { t } = useI18n()
 const keyDrag = useKeyDrag()
+const keyCopy = useKeyCopy()
 const contextMenu = useContextMenu()
 const pages = usePages()
 const { select, setUpKey, changeKeyType } = useWorkspace()
@@ -34,9 +35,18 @@ const over = computed(() => keyDrag.isOver(slot.value))
 const lifted = computed(() => keyDrag.isDragging(slot.value))
 const copying = computed(() => lifted.value && keyDrag.isCopying())
 
+function pasteItem() {
+  return {
+    label: t('dock.key.paste'),
+    icon: ClipboardPaste,
+    disabled: !keyCopy.canPaste(slot.value, 'key'),
+    run: () => keyCopy.paste(slot.value, 'key'),
+  }
+}
+
 function menu(event: MouseEvent) {
   if (!props.stored) {
-    contextMenu.open(event, [{ label: t('editor.type.choose'), icon: Settings2, run: () => setUpKey(props.page, props.index) }])
+    contextMenu.open(event, [{ label: t('editor.type.choose'), icon: Settings2, run: () => setUpKey(props.page, props.index) }, pasteItem()])
     return
   }
   const draft = draftFromKey(props.stored)
@@ -45,7 +55,9 @@ function menu(event: MouseEvent) {
       ? [{ label: t('editor.type.configureLabel', { name: typeName(draft) }), icon: Settings2, run: () => setUpKey(props.page, props.index) }]
       : []),
     { label: t('editor.type.change'), icon: Replace, run: () => changeKeyType(props.page, props.index) },
-    { label: t('dock.key.duplicate'), icon: Copy, run: () => duplicate(slot.value, 'key') },
+    { label: t('dock.key.copy'), icon: Copy, run: () => keyCopy.copy(slot.value, 'key') },
+    pasteItem(),
+    { label: t('dock.key.duplicate'), icon: CopyPlus, run: () => duplicate(slot.value, 'key') },
     { label: t('dock.key.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
   ])
 }

@@ -17,8 +17,11 @@ export const commands = {
 	/**  Removes the key, and with it the line that leaves from it. */
 	clearKey: (page: string, index: number) => typedError<null, IpcError>(__TAURI_INVOKE("clear_key", { page, index })),
 	moveKey: (from: KeySlot, to: KeySlot) => typedError<null, IpcError>(__TAURI_INVOKE("move_key", { from, to })),
-	/**  Replaces whatever is at `to` with a copy of the key at `from`. */
-	copyKey: (from: KeySlot, to: KeySlot) => typedError<null, IpcError>(__TAURI_INVOKE("copy_key", { from, to })),
+	/**
+	 *  Replaces whatever is at `to`, in any profile of any dock, with a copy of the key at `from`.
+	 *  Answers whether the copy lost actions that lead to pages or profiles that are not there.
+	 */
+	copyKey: (from: KeySlot, to: KeySlot) => typedError<boolean, IpcError>(__TAURI_INVOKE("copy_key", { from, to })),
 	/**
 	 *  Copies the key to the nearest free place of its page, or to a new page at `new_page` when the
 	 *  page is full, and answers where the copy went.
@@ -88,8 +91,11 @@ export const commands = {
 	openExternal: (url: string) => typedError<null, IpcError>(__TAURI_INVOKE("open_external", { url })),
 	/**  Audio outputs a sound can be sent to. */
 	audioOutputs: () => __TAURI_INVOKE<string[]>("audio_outputs"),
-	/**  A profile with an empty home page; without a name it is called "Perfil N". */
-	createProfile: (name: string | null) => typedError<string, IpcError>(__TAURI_INVOKE("create_profile", { name })),
+	/**
+	 *  A profile with an empty home page, on the focused dock unless told another; without a name it
+	 *  is called "Perfil N".
+	 */
+	createProfile: (device: string | null, name: string | null) => typedError<string, IpcError>(__TAURI_INVOKE("create_profile", { device, name })),
 	renameProfile: (profile: string, name: string) => typedError<null, IpcError>(__TAURI_INVOKE("rename_profile", { profile, name })),
 	/**  A copy with its own pages, without the linked apps. */
 	duplicateProfile: (profile: string) => typedError<string, IpcError>(__TAURI_INVOKE("duplicate_profile", { profile })),
@@ -99,6 +105,11 @@ export const commands = {
 	 */
 	deleteProfile: (profile: string, everywhere: boolean) => typedError<null, IpcError>(__TAURI_INVOKE("delete_profile", { profile, everywhere })),
 	moveProfile: (profile: string, index: number) => typedError<null, IpcError>(__TAURI_INVOKE("move_profile", { profile, index })),
+	/**
+	 *  Puts a profile on its dock and keeps it there whatever app comes to the front, in place of the
+	 *  one kept before; or lets the dock follow the apps again.
+	 */
+	pinProfile: (profile: string, pinned: boolean) => typedError<null, IpcError>(__TAURI_INVOKE("pin_profile", { profile, pinned })),
 	/**
 	 *  Keeps a profile on this computer only, or syncs it again. Kept here, the cloud and the other
 	 *  computers keep their copy with `keep_in_cloud`, and lose it without.
@@ -490,7 +501,11 @@ export type DeviceSummary = {
 	active_profile: string,
 	/**  The page it shows, or would show once connected. */
 	page: string,
-	profiles: number,
+	profiles: ProfileSummary[],
+	/**  The app in front put its active profile there. */
+	automatic_profile: boolean,
+	/**  The profile it keeps whatever app is in front. */
+	pinned_profile: string | null,
 	screen: ScreenMode,
 	/**  What the user is to be told about its model. */
 	model_notice: ModelNotice | null,

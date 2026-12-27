@@ -52,8 +52,10 @@ pub enum ChangeInput {
         to_page: String,
         to_index: u8,
     },
-    /// Puts a copy of a key in a slot of its profile, replacing what was there. The copy's
-    /// plugin actions are placements of their own, with the same settings.
+    /// Puts a copy of a key in a slot of any profile, also of another dock that can do what it
+    /// does, replacing what was there. The copy's plugin actions are placements of their own,
+    /// with the same settings. Its actions that open pages of another profile, or switch to
+    /// profiles of another dock, are left out.
     CopyKey {
         from_page: String,
         from_index: u8,
@@ -155,6 +157,13 @@ pub struct ProfileParams {
 }
 
 #[derive(Deserialize, JsonSchema)]
+pub struct PinParams {
+    pub profile: String,
+    /// True keeps the profile on its dock; false lets the dock follow the app in front again.
+    pub pinned: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
 pub struct LocalParams {
     pub profile: String,
     /// True keeps it on this computer only, out of the cloud; false syncs it again.
@@ -240,7 +249,9 @@ impl Assistant {
         .await
     }
 
-    #[tool(description = "Shows a profile on its dock. It is not an edit: undo leaves it alone.")]
+    #[tool(
+        description = "Shows a profile on its dock, which stops keeping the one pinned there, if any. It is not an edit: undo leaves it alone."
+    )]
     async fn switch_profile(&self, Parameters(params): Parameters<ProfileParams>) -> Answer {
         let profile = match parse_id(&params.profile, "profile") {
             Ok(profile) => profile,
@@ -248,6 +259,21 @@ impl Assistant {
         };
         match self.tools.engine.set_profile(profile).await {
             Ok(()) => text("the dock shows that profile"),
+            Err(err) => engine_error(err),
+        }
+    }
+
+    #[tool(
+        description = "Puts a profile on its dock and keeps it there whatever app comes to the front, or stops keeping it. Each dock keeps one at most: pinning another replaces it. It is not an edit: undo leaves it alone."
+    )]
+    async fn pin_profile(&self, Parameters(params): Parameters<PinParams>) -> Answer {
+        let profile = match parse_id(&params.profile, "profile") {
+            Ok(profile) => profile,
+            Err(err) => return refused(err),
+        };
+        match self.tools.engine.pin_profile(profile, params.pinned).await {
+            Ok(()) if params.pinned => text("the dock keeps that profile"),
+            Ok(()) => text("the dock does not keep that profile"),
             Err(err) => engine_error(err),
         }
     }

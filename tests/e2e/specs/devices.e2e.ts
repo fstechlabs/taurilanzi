@@ -24,8 +24,8 @@ async function profileNames() {
   return (await state()).profiles.map(p => p.name)
 }
 
-async function transfer(profile: string) {
-  await clickOn(button(t('shell.profiles.options', { name: profile })))
+async function transfer(from: string, profile: string) {
+  await clickOn(button(t('shell.profiles.options', { name: profile }), dock(from)))
   await menuItem(t('shell.profiles.menu.transfer')).click()
   const open = $('[data-profile-transfer]')
   await expect(open).toBeDisplayed()
@@ -41,16 +41,31 @@ describe('several docks', () => {
     await expect($('[data-dock-untested]')).not.toBeExisting()
   })
 
-  it('shows the profiles of the dock chosen in the sidebar', async () => {
+  it('opens the profiles of several docks without leaving the one it edits', async () => {
     const first = await device(FIRST)
     const other = await device(VIRTUAL)
     expect((await state()).device_id).toBe(first.id)
+    await expect(dock(FIRST).$('[data-profile][aria-current="true"]')).toBeDisplayed()
+    await expect(dock(VIRTUAL).$('[data-profile]')).not.toBeExisting()
+
     await clickOn(dock(VIRTUAL).$(`span[title="${VIRTUAL}"]`))
-    await until(async () => (await state()).device_id === other.id, 'the other dock was not shown')
-    const snapshot = await state()
-    expect(snapshot.profiles.map(p => p.id)).toEqual([other.active_profile])
-    expect(other.active_profile).not.toBe(first.active_profile)
+    await expect(dock(VIRTUAL).$('[data-profile]')).toBeDisplayed()
+    await expect(dock(VIRTUAL).$('[data-profile][aria-current="true"]')).not.toBeExisting()
+    await expect(dock(FIRST).$('[data-profile]')).toBeDisplayed()
+    expect((await state()).device_id).toBe(first.id)
     await shot('devices-two-docks')
+
+    await clickOn(dock(VIRTUAL).$('[data-profile]'))
+    await until(async () => (await state()).device_id === other.id, 'the other dock was not shown')
+    expect((await state()).profiles.map(p => p.id)).toEqual([other.active_profile])
+    expect(other.active_profile).not.toBe(first.active_profile)
+    await expect(dock(FIRST).$('[data-profile][aria-current="true"]')).not.toBeExisting()
+
+    await clickOn(dock(FIRST).$(`span[title="${FIRST}"]`))
+    await expect(dock(FIRST).$('[data-profile]')).not.toBeExisting()
+    await clickOn(dock(FIRST).$(`span[title="${FIRST}"]`))
+    await expect(dock(FIRST).$('[data-profile]')).toBeDisplayed()
+    expect((await state()).device_id).toBe(other.id)
   })
 
   it('renames a dock, showing its model and serial number', async () => {
@@ -66,7 +81,7 @@ describe('several docks', () => {
   })
 
   it('copies the only profile of a connected dock, which cannot move', async () => {
-    const open = await transfer(PROFILE)
+    const open = await transfer('Mesa', PROFILE)
     await expect(open.$('[data-transfer-only]')).toBeDisplayed()
     await expect(open.$('[data-transfer-move]')).toBeDisabled()
     await open.$('[data-transfer-copy]').click()
@@ -74,21 +89,21 @@ describe('several docks', () => {
     const first = await device(FIRST)
     await until(async () => (await state()).device_id === first.id, 'the editor did not follow the copy')
     expect(await profileNames()).toEqual([PROFILE, COPY])
-    expect((await device('Mesa')).profiles).toBe(1)
+    expect((await device('Mesa')).profiles.length).toBe(1)
   })
 
   it('moves a profile to another dock and undoes it', async () => {
-    const open = await transfer(COPY)
+    const open = await transfer(FIRST, COPY)
     await expect(open.$('[data-transfer-only]')).not.toBeExisting()
     await open.$('[data-transfer-move]').click()
     await open.waitForExist({ reverse: true })
-    await until(async () => (await device('Mesa')).profiles === 2, 'the profile did not move')
-    expect((await device(FIRST)).profiles).toBe(1)
+    await until(async () => (await device('Mesa')).profiles.length === 2, 'the profile did not move')
+    expect((await device(FIRST)).profiles.length).toBe(1)
     expect(await profileNames()).toEqual([PROFILE, COPY])
 
     await button(t('editor.canvas.undo')).click()
-    await until(async () => (await device(FIRST)).profiles === 2, 'undo did not bring it back')
-    expect((await device('Mesa')).profiles).toBe(1)
+    await until(async () => (await device(FIRST)).profiles.length === 2, 'undo did not bring it back')
+    expect((await device('Mesa')).profiles.length).toBe(1)
   })
 
   it('forgets an unplugged dock with its profiles, never a connected one', async () => {

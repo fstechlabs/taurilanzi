@@ -49,13 +49,14 @@ describe('dials and page buttons', () => {
     await until(async () => (await state()).devices.some(d => d.model === 'ulanzi.d200x'), 'the virtual dock did not connect')
     const dock = (await state()).devices.find(d => d.model === 'ulanzi.d200x')!
     await clickOn($(`[data-dock="${dock.name}"]`).$(`span[title="${dock.name}"]`))
+    await clickOn($(`[data-dock="${dock.name}"]`).$('[data-profile]'))
     await until(async () => (await state()).device_id === dock.id, 'the dock was not shown')
     home = (await state()).home_page
     homeName = homePage(await state()).name
     other = await engine<string>('create_page', { name: OTHER, position: { x: 0, y: 900 } })
     await node(OTHER).waitForExist()
     await button(t('editor.canvas.fitAll')).click()
-    await browser.pause(500)
+    await browser.pause(1500)
   })
 
   it('moves a dial by dragging it, and never onto a key', async () => {
@@ -84,6 +85,19 @@ describe('dials and page buttons', () => {
     await expect($('[data-replace-key]')).toHaveText(expect.stringContaining(t('dock.dial.replaceTitle')))
     await button(t('editor.canvas.cancel')).click()
     await $('[data-replace-key]').waitForExist({ reverse: true })
+  })
+
+  it('copies and pastes a dial from its menu, and never onto a page button', async () => {
+    await clickOn(control(homeName, FIRST_DIAL), { button: 'right' })
+    await menuItem(t('dock.dial.copy')).click()
+    await clickOn(control(OTHER, PREVIOUS), { button: 'right' })
+    await expect(menuItem(t('dock.pageButton.paste'))).toBeDisabled()
+    await browser.keys(Key.Escape)
+    await clickOn(control(OTHER, FIRST_DIAL), { button: 'right' })
+    await menuItem(t('dock.dial.paste')).click()
+    await until(async () => Boolean((await keysOf(other))[FIRST_DIAL]), 'the dial was not pasted')
+    expect((await keysOf(other))[FIRST_DIAL]).toEqual((await keysOf(home))[FIRST_DIAL])
+    await engine('clear_key', { page: other, index: FIRST_DIAL })
   })
 
   it('duplicates and empties a dial from its menu', async () => {

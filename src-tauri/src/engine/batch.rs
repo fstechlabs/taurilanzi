@@ -13,7 +13,6 @@ impl Engine {
     pub(super) fn apply(&mut self, changes: Vec<Change>) -> Result<bool, CommandError> {
         let config = self.config.clone();
         let navigation = self.navigation.clone();
-        let app_profiles = self.app_profiles.clone();
         self.applying = true;
         let result = self.edit(Target::Other, |engine| {
             for (at, change) in changes.into_iter().enumerate() {
@@ -38,7 +37,6 @@ impl Engine {
             Err(err) => {
                 self.config = config;
                 self.navigation = navigation;
-                self.app_profiles = app_profiles;
                 self.forget_stale_states();
                 self.changed = true;
                 Err(err)
@@ -55,7 +53,7 @@ impl Engine {
                 self.set_key(page, index, key)
             }
             Change::MoveKey { from, to } => self.move_key(from, to),
-            Change::CopyKey { from, to } => self.copy_key(from, to),
+            Change::CopyKey { from, to } => self.copy_key(from, to).map(|_| ()),
             Change::CreatePage {
                 profile,
                 id,
@@ -182,6 +180,8 @@ mod tests {
             plugin_settings: Default::default(),
             integrations: Vec::new(),
             local_profiles: Default::default(),
+            pinned_profiles: Default::default(),
+            resting_profiles: Default::default(),
             plugins: Default::default(),
             declined_plugins: Default::default(),
         };
@@ -451,34 +451,56 @@ mod tests {
     }
 
     #[test]
-    fn keys_move_and_copy_only_within_their_profile() {
+    fn a_key_copies_to_another_profile_without_its_links_but_does_not_move_there() {
         let (work, games) = (profile("Trabajo"), profile("Juegos"));
-        let (home, other) = (work.home_page, games.home_page);
+        let (id, home, other) = (work.id, work.home_page, games.home_page);
         let mut setup = engine(vec![work, games]);
+        let scenes = Uuid::new_v4();
         setup
             .engine
-            .apply(vec![Change::SetKey {
-                page: home,
-                index: 1,
-                key: Some(key(vec![Action::Home])),
-            }])
+            .apply(vec![
+                Change::CreatePage {
+                    profile: id,
+                    id: scenes,
+                    name: None,
+                    position: Position::default(),
+                },
+                Change::SetKey {
+                    page: home,
+                    index: 1,
+                    key: Some(key(vec![
+                        Action::Delay { ms: 100 },
+                        Action::OpenPage {
+                            page: scenes,
+                            waypoints: Vec::new(),
+                        },
+                    ])),
+                },
+            ])
             .unwrap();
-        for change in [
-            Change::CopyKey {
+        assert!(
+            setup
+                .engine
+                .copy_key(slot(home, 1), slot(other, 2))
+                .unwrap()
+        );
+        assert_eq!(
+            page_of(&setup, other).keys[&2].actions,
+            [Action::Delay { ms: 100 }]
+        );
+        assert_eq!(page_of(&setup, home).keys[&1].actions.len(), 2);
+
+        let err = setup
+            .engine
+            .apply(vec![Change::MoveKey {
                 from: slot(home, 1),
                 to: slot(other, 1),
-            },
-            Change::MoveKey {
-                from: slot(home, 1),
-                to: slot(other, 1),
-            },
-        ] {
-            let err = setup.engine.apply(vec![change]).unwrap_err();
-            assert!(
-                matches!(&err, CommandError::Change { error, .. } if matches!(**error, CommandError::OtherProfile(page) if page == other)),
-                "{err}"
-            );
-        }
+            }])
+            .unwrap_err();
+        assert!(
+            matches!(&err, CommandError::Change { error, .. } if matches!(**error, CommandError::OtherProfile(page) if page == other)),
+            "{err}"
+        );
     }
 
     #[test]

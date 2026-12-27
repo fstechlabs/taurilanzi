@@ -180,7 +180,6 @@ impl Engine {
 
     /// The connected unit that was `from` is `to` from now on.
     fn move_session(&mut self, from: Uuid, to: Uuid) {
-        self.app_profiles.remove(&from);
         if let Some(session) = self.docks.sessions.remove(&from) {
             self.docks.sessions.insert(to, session);
         }

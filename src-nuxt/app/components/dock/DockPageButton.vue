@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Copy, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, Settings2, Trash2, TriangleAlert } from '@lucide/vue'
 
 const props = defineProps<{
   page: string
@@ -20,6 +20,7 @@ const { t } = useI18n()
 const contextMenu = useContextMenu()
 const pages = usePages()
 const keyDrag = useKeyDrag()
+const keyCopy = useKeyCopy()
 const duplicate = useDuplicateKey()
 const { select } = useWorkspace()
 const slot = computed(() => ({ page: props.page, index: props.index }))
@@ -34,15 +35,26 @@ const title = computed(() => {
   return `${label.value} · ${t(props.step < 0 ? 'dock.pageButton.previous' : 'dock.pageButton.next')}`
 })
 
+function pasteItem() {
+  return {
+    label: t('dock.pageButton.paste'),
+    icon: ClipboardPaste,
+    disabled: !keyCopy.canPaste(slot.value, 'pageButton'),
+    run: () => keyCopy.paste(slot.value, 'pageButton'),
+  }
+}
+
 function menu(event: MouseEvent) {
   contextMenu.open(event, [
     { label: t('dock.pageButton.configure'), icon: Settings2, run: () => select(props.page, props.index) },
     ...(props.configured
       ? [
-          { label: t('dock.pageButton.duplicate'), icon: Copy, run: () => duplicate(slot.value, 'pageButton') },
+          { label: t('dock.pageButton.copy'), icon: Copy, run: () => keyCopy.copy(slot.value, 'pageButton') },
+          pasteItem(),
+          { label: t('dock.pageButton.duplicate'), icon: CopyPlus, run: () => duplicate(slot.value, 'pageButton') },
           { label: t('dock.pageButton.remove'), icon: Trash2, destructive: true, separated: true, run: () => pages.removeKey(props.page, props.index) },
         ]
-      : []),
+      : [pasteItem()]),
   ])
 }
 

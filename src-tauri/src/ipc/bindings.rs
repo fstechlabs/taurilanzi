@@ -52,6 +52,7 @@ pub fn builder() -> tauri_specta::Builder<Wry> {
             profiles::duplicate_profile,
             profiles::delete_profile,
             profiles::move_profile,
+            profiles::pin_profile,
             profiles::set_profile_local,
             profiles::link_app,
             profiles::unlink_app,

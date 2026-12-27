@@ -150,6 +150,27 @@ describe('the profiles', () => {
     await until(async () => (await profileNamed('Oficina')).apps.length === 0, 'Finder was not unlinked')
   })
 
+  it('keeps one profile on the dock until it is let go', async () => {
+    const pinned = async () => (await state()).devices[0]!.pinned_profile
+    const office = await profileNamed('Oficina')
+    await openMenu('Oficina')
+    await menuItem(t('shell.profiles.menu.keep')).click()
+    await until(async () => await pinned() === office.id, 'the profile was not kept')
+    expect((await state()).active_profile).toBe(office.id)
+    await expect(row('Oficina').$('[data-profile-pinned]')).toBeDisplayed()
+    await shot('profiles-kept')
+
+    await openMenu(COPY)
+    await menuItem(t('shell.profiles.menu.keep')).click()
+    await expect(row(COPY).$('[data-profile-pinned]')).toBeDisplayed()
+    await expect(row('Oficina').$('[data-profile-pinned]')).not.toBeExisting()
+
+    await openMenu(COPY)
+    await menuItem(t('shell.profiles.menu.letGo')).click()
+    await until(async () => await pinned() === null, 'the profile was not let go')
+    await expect($('[data-profile-pinned]')).not.toBeExisting()
+  })
+
   it('reorders the profiles by dragging them', async () => {
     const from = await center(row(DEFAULT))
     const last = await center(row(COPY))

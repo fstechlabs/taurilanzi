@@ -333,7 +333,9 @@ A new profile comes with an empty home page; `home_name` names it for the same c
 
 Other changes: `clear_key {page, index}`, `move_key {from_page, from_index, to_page, to_index}` (it
 swaps with a key already there, within one profile), `copy_key {from_page, from_index, to_page,
-to_index}` (a copy that replaces a key already there, within one profile),
+to_index}` (a copy that replaces a key already there, in any profile, also of another dock that can
+do what the key does; actions that open pages of another profile or switch to profiles of another dock
+are left out of the copy),
 `update_page {page, page_name, position}`, `duplicate_page {page, name}`, `delete_page {page}`
 (not the home page), `set_home_page {page}`,
 `rename_profile {profile, profile_name}`, `duplicate_profile {profile, name}`,
@@ -722,7 +724,9 @@ linked apps switch profiles).
 
 `list_running_apps` gives each app's `id` and `name` (or `app_at_path` for one that is not
 running). Link it to a profile, and that profile comes to the dock whenever the app is in front,
-while `profiles.follow_apps` is on. An app belongs to one profile at most.
+while `profiles.follow_apps` is on. In front of an app without a profile, the dock goes back to the
+last profile without apps it showed. `pin_profile` keeps one on the dock whatever the app in front.
+An app belongs to one profile at most.
 
 ```json changes
 { "changes": [

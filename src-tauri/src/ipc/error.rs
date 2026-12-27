@@ -64,6 +64,7 @@ fn explain(err: &CommandError) -> String {
         CommandError::UnknownPlacement(_) => tr!("errors.unknownPlacement").into(),
         CommandError::EmptyKey(_) => tr!("errors.emptyKey").into(),
         CommandError::OtherProfile(_) => tr!("errors.otherProfile").into(),
+        CommandError::UnsupportedThere => tr!("errors.unsupportedThere").into(),
         CommandError::Change { at, error } => {
             trf!("errors.change", at = at + 1, reason = explain(error))
         }
@@ -85,6 +86,7 @@ fn kind_of(err: &CommandError) -> ErrorKind {
         | CommandError::DeviceConnected
         | CommandError::OtherDevice
         | CommandError::OtherControl
+        | CommandError::UnsupportedThere
         | CommandError::AppAlreadyLinked { .. }
         | CommandError::IdTaken(_) => ErrorKind::Conflict,
         CommandError::UnknownApp | CommandError::OtherProfile(_) => ErrorKind::Invalid,

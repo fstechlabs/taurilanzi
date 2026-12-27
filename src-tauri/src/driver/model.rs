@@ -163,7 +163,12 @@ impl DeviceModel {
 
     /// Whether both are keys, dials or page buttons, so what one holds can go on the other.
     pub fn same_kind(&self, a: u8, b: u8) -> bool {
-        match (self.control(a), self.control(b)) {
+        self.same_kind_on(a, self, b)
+    }
+
+    /// The same between a control of this model and one of `other`.
+    pub fn same_kind_on(&self, a: u8, other: &Self, b: u8) -> bool {
+        match (self.control(a), other.control(b)) {
             (Some(a), Some(b)) => {
                 std::mem::discriminant(&a.kind) == std::mem::discriminant(&b.kind)
             }

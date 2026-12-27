@@ -6,13 +6,14 @@ import { failure } from '~/lib/errors'
 import type { TransferPlan } from '~/types/engine'
 
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ profileId: string, profileName: string }>()
+const props = defineProps<{ device: string, profileId: string, profileName: string }>()
 
-const { snapshot, model } = useEngine()
+const { snapshot, modelOf } = useEngine()
 const { t } = useI18n()
 
 /** The docks the profile can go to: every one but its own. */
-const targets = computed(() => (snapshot.value?.devices ?? []).filter(d => d.id !== snapshot.value?.device_id))
+const targets = computed(() => (snapshot.value?.devices ?? []).filter(d => d.id !== props.device))
+const model = computed(() => modelOf(snapshot.value?.devices.find(d => d.id === props.device)?.model))
 const target = ref<string | null>(null)
 const plan = ref<TransferPlan | null>(null)
 const working = ref(false)

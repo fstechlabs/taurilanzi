@@ -56,10 +56,11 @@ pub async fn move_key(engine: State<'_, EngineHandle>, from: KeySlot, to: KeySlo
     Ok(engine.move_key(from, to).await?)
 }
 
-/// Replaces whatever is at `to` with a copy of the key at `from`.
+/// Replaces whatever is at `to`, in any profile of any dock, with a copy of the key at `from`.
+/// Answers whether the copy lost actions that lead to pages or profiles that are not there.
 #[tauri::command]
 #[specta::specta]
-pub async fn copy_key(engine: State<'_, EngineHandle>, from: KeySlot, to: KeySlot) -> Result<()> {
+pub async fn copy_key(engine: State<'_, EngineHandle>, from: KeySlot, to: KeySlot) -> Result<bool> {
     Ok(engine.copy_key(from, to).await?)
 }
 
