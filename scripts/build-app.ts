@@ -17,6 +17,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { checkNotarized, openSigning, type MacSigning, signAndNotarize, signingRequested, signRuntimes } from './macos-signing'
 import { releaseVersion } from './release-version'
+import { retry } from './retry'
 import { bundleDir, nodeTarget, targetOf } from './update-manifest'
 
 const ROOT = join(import.meta.dir, '..')
@@ -93,18 +94,26 @@ if (target.os === 'darwin') {
 }
 
 // Only release builds carry Node and Python: dev builds and tests find them in the source tree.
-const build = await $`bun run tauri build --config src-tauri/tauri.bundle.json --config ${JSON.stringify(config)} ${args}`
+const build = () => $`bun run tauri build --config src-tauri/tauri.bundle.json --config ${JSON.stringify(config)} ${args}`
   .cwd(ROOT)
   .env(env)
-  .nothrow()
+let failed = false
+try {
+  // Signing and notarizing depend on Apple's servers. Dependencies already compiled are kept.
+  await (signing ? retry('Building and signing the app', build) : build())
+}
+catch {
+  failed = true
+}
 
-// Development builds and tests run plugins with the Node and the Python of this computer again.
-if (nodeTarget(target) !== nodeTarget(host)) {
+// Development builds and tests run plugins with the Node and the Python of this computer again;
+// the machines of GitHub Actions run neither after this.
+if (nodeTarget(target) !== nodeTarget(host) && !process.env.CI) {
   await fetchRuntimes(nodeTarget(host))
 }
-if (build.exitCode !== 0) {
+if (failed) {
   await signing?.close()
-  process.exit(build.exitCode)
+  process.exit(1)
 }
 
 if (target.os === 'darwin') {

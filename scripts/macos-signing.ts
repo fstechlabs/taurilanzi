@@ -13,6 +13,7 @@ import { randomBytes } from 'node:crypto'
 import { closeSync, lstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { retry } from './retry'
 
 const ROOT = join(import.meta.dir, '..')
 // Node's own entitlements without get-task-allow, which notarization refuses; Python needs to load
@@ -61,7 +62,7 @@ export async function openSigning(): Promise<MacSigning> {
     const p12 = join(dir, 'certificate.p12')
     writeFileSync(p12, certificate, { mode: 0o600 })
     const intermediate = join(dir, 'intermediate.cer')
-    writeFileSync(intermediate, Buffer.from(await (await fetch(INTERMEDIATE)).arrayBuffer()))
+    writeFileSync(intermediate, Buffer.from(await retry("Downloading Apple's intermediate certificate", async () => await (await fetch(INTERMEDIATE)).arrayBuffer())))
 
     await $`security create-keychain -p ${secret} ${keychain}`.quiet()
     // Without a timeout, so it does not lock in the middle of a long build.
@@ -118,29 +119,37 @@ export async function signRuntimes(signing: MacSigning, dirs: string[]) {
   const files = dirs.flatMap(machOFiles)
   const library = (path: string) => /\.(so|dylib)$/.test(path)
   for (const file of [...files.filter(library), ...files.filter(path => !library(path))]) {
-    await $`codesign --force --sign ${signing.identity} --keychain ${signing.keychain} --options runtime --timestamp --entitlements ${RUNTIME_ENTITLEMENTS} ${file}`.quiet()
+    // Each signature asks Apple's server for the time.
+    await retry(`Signing ${file}`, () => $`codesign --force --sign ${signing.identity} --keychain ${signing.keychain} --options runtime --timestamp --entitlements ${RUNTIME_ENTITLEMENTS} ${file}`.quiet())
   }
   console.log(`Signed ${files.length} programs and libraries of the plugin runtimes`)
 }
 
 export async function signAndNotarize(signing: MacSigning, file: string) {
-  await $`codesign --force --sign ${signing.identity} --keychain ${signing.keychain} --timestamp ${file}`.quiet()
+  await retry(`Signing ${file}`, () => $`codesign --force --sign ${signing.identity} --keychain ${signing.keychain} --timestamp ${file}`.quiet())
   const { APPLE_API_ISSUER, APPLE_API_KEY, APPLE_API_KEY_PATH } = signing.env
   const credentials = ['--key', APPLE_API_KEY_PATH!, '--key-id', APPLE_API_KEY!, '--issuer', APPLE_API_ISSUER!]
   console.log(`Notarizing ${file}…`)
-  const submitted = await $`xcrun notarytool submit ${file} ${credentials} --wait --output-format json`.nothrow().quiet()
-  let result: { id?: string, status?: string } = {}
-  try {
-    result = JSON.parse(submitted.stdout.toString())
-  }
-  catch {}
+  // Only without an answer from Apple: a refusal would be the same again.
+  const result = await retry(`Notarizing ${file}`, async () => {
+    const submitted = await $`xcrun notarytool submit ${file} ${credentials} --wait --output-format json`.nothrow().quiet()
+    let answer: { id?: string, status?: string } = {}
+    try {
+      answer = JSON.parse(submitted.stdout.toString())
+    }
+    catch {}
+    if (!answer.status) {
+      throw new Error(submitted.stderr.toString().trim() || 'notarytool gave no answer')
+    }
+    return answer
+  })
   if (result.status !== 'Accepted') {
     if (result.id) {
       await $`xcrun notarytool log ${result.id} ${credentials}`.nothrow()
     }
-    throw new Error(`Notarization of ${file} failed: ${result.status ?? submitted.stderr.toString()}`)
+    throw new Error(`Notarization of ${file} failed: ${result.status}`)
   }
-  await $`xcrun stapler staple ${file}`.quiet()
+  await retry(`Stapling ${file}`, () => $`xcrun stapler staple ${file}`.quiet())
 }
 
 /** Fails unless Gatekeeper takes the app or the .dmg as notarized Developer ID code. */

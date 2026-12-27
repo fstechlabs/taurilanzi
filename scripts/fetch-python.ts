@@ -4,10 +4,10 @@
 // the C headers and the shared library the interpreter does not use are left out.
 // Usage: bun scripts/fetch-python.ts [--target darwin-arm64], targets as `${process.platform}-${process.arch}`
 import { $ } from 'bun'
-import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
+import { download } from './download'
 import runtime from './python-runtime.json'
 
 const app = join(import.meta.dir, '..')
@@ -27,21 +27,6 @@ const stamp = `${runtime.version}+${runtime.release} ${target} ${runtime.package
 const stampFile = join(destination, 'VERSION')
 if (existsSync(join(destination, binary)) && existsSync(stampFile) && readFileSync(stampFile, 'utf8').trim() === stamp) {
   process.exit(0)
-}
-
-async function download(url: string, sha256: string) {
-  const response = await fetch(url)
-  if (!response.ok) {
-    console.error(`Could not download ${url}: ${response.status}`)
-    process.exit(1)
-  }
-  const bytes = Buffer.from(await response.arrayBuffer())
-  const digest = createHash('sha256').update(bytes).digest('hex')
-  if (digest !== sha256) {
-    console.error(`${url} does not match its checksum: got ${digest}`)
-    process.exit(1)
-  }
-  return bytes
 }
 
 /** A wheel is a ZIP file; Linux's tar cannot read those, so it is unpacked here. */
